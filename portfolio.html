@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Portfolio 3D | Phạm Hữu Tiến – VNU-UL (Harvard Heritage Edition)</title>
+
+  <!-- Google Fonts: Cormorant Garamond, Be Vietnam Pro & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'sans-serif'],
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            parchment: {
+              50: '#FAF8F3',
+              100: '#F6F3EC',
+              200: '#EFEAE0',
+              300: '#E2DACB',
+              400: '#D6CFC2',
+            },
+            slateink: {
+              700: '#2A3947',
+              800: '#1E2A36',
+              900: '#17202A',
+              950: '#0F161D',
+            },
+            brass: {
+              300: '#DFC592',
+              400: '#C5A267',
+              500: '#A8864B',
+              600: '#8A6B37',
+            },
+            ivy: {
+              50: '#EDF3F0',
+              100: '#D5E4DC',
+              600: '#2F5947',
+              700: '#234235',
+              800: '#193127',
+            },
+            brick: {
+              700: '#6E473B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background-color: #17202A;
+      color: #1E2A36;
+    }
+
+    /* 3D Canvas Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      cursor: grab;
+      background: linear-gradient(180deg, #8BB1D1 0%, #D9E6F2 55%, #EFEAE0 100%);
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    /* Ivy League Editorial Glassmorphism */
+    .hud-panel {
+      background: rgba(23, 32, 42, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(197, 162, 103, 0.32);
+      box-shadow: 0 12px 32px rgba(15, 22, 29, 0.35);
+    }
+    .parchment-card {
+      background: rgba(246, 243, 236, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(168, 134, 75, 0.42);
+      box-shadow: 0 16px 40px -8px rgba(15, 22, 29, 0.38);
+    }
+
+    /* 3D Projected Landmark Pins */
+    .pin-3d {
+      position: fixed;
+      z-index: 15;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      transition: transform 0.2s ease, opacity 0.25s ease;
+    }
+    .pin-3d:hover {
+      transform: translate(-50%, -108%) scale(1.05);
+      z-index: 22;
+    }
+    .pin-dot {
+      animation: brassPulse 2.4s infinite;
+    }
+    @keyframes brassPulse {
+      0% { box-shadow: 0 0 0 0 rgba(197, 162, 103, 0.7); }
+      70% { box-shadow: 0 0 0 10px rgba(197, 162, 103, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(197, 162, 103, 0); }
+    }
+
+    /* Custom Editorial Scrollbar */
+    .custom-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #EFEAE0; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #C5A267; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #234235; }
+
+    /* Print / Academic Dossier Mode */
+    #print-dossier {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #FAF8F3;
+      overflow-y: auto;
+    }
+    #print-dossier.active { display: block; }
+
+    @media print {
+      @page { size: A4; margin: 13mm; }
+      html, body {
+        overflow: visible !important;
+        height: auto !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #canvas-container, #pins-layer, #hud-navbar, #floating-card, #bottom-dock, #camera-controls, #content-modal, #print-toolbar {
+        display: none !important;
+      }
+      #print-dossier {
+        display: block !important;
+        position: static !important;
+        overflow: visible !important;
+        width: 100% !important;
+        height: auto !important;
+        background: #ffffff !important;
+      }
+      .print-break-before { page-break-before: always; break-before: page; }
+      .print-avoid-break { page-break-inside: avoid; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-ivy-700 selection:text-parchment-50">
+
+  <!-- =========================================================
+       1. 3D HARVARD YARD CANVAS & FLOATING PINS
+       ========================================================= -->
+  <div id="canvas-container" aria-label="Không gian 3D Khuôn viên Học thuật Harvard Heritage"></div>
+  <div id="pins-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- =========================================================
+       2. TOP ACADEMIC HUD NAVBAR (SLATE & BRASS)
+       ========================================================= -->
+  <header id="hud-navbar" class="fixed top-3 left-3 right-3 z-30 hud-panel rounded-2xl px-3.5 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-parchment-100">
+    <!-- Left: Minimalist Academic Crest -->
+    <div class="flex items-center gap-3 cursor-pointer" onclick="resetOverview()">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-ivy-700 to-slateink-900 border border-brass-400/60 text-brass-300 flex items-center justify-center shadow-inner shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18" /><path d="M5 7h14" /><path d="M8 21h8" />
+          <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7z" />
+          <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7z" />
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="flex items-center gap-2">
+          <span class="font-serif font-bold text-base sm:text-lg tracking-wide text-parchment-50">VNU-UL <span class="text-brass-400 font-normal">|</span> DIGITAL PORTFOLIO</span>
+        </div>
+        <p class="text-[11px] text-parchment-300 font-normal">Phạm Hữu Tiến • 25063333 • K70 LKD A (Luật Kinh doanh)</p>
+      </div>
+    </div>
+
+    <!-- Center: 4 Main Navigation Tabs -->
+    <nav class="hidden lg:flex items-center gap-1 bg-slateink-950/60 p-1 rounded-xl border border-brass-400/20">
+      <button onclick="closeModal(); resetOverview();" id="nav-overview" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-parchment-100 hover:text-brass-300 hover:bg-white/5 transition">Toàn cảnh 3D</button>
+      <button onclick="openSection('intro')" id="nav-intro" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-parchment-100 hover:text-brass-300 hover:bg-white/5 transition">Giới thiệu</button>
+      <button onclick="openSection('projects', 'bai1')" id="nav-projects" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-parchment-100 hover:text-brass-300 hover:bg-white/5 transition">Dự án (6 Bài + Zapier)</button>
+      <button onclick="openSection('reflection')" id="nav-reflection" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-parchment-100 hover:text-brass-300 hover:bg-white/5 transition">Tổng kết & Rubric</button>
+    </nav>
+
+    <!-- Right: 3-Mode Lighting Switcher & PDF Export -->
+    <div class="flex items-center gap-2">
+      <button id="btn-lighting" onclick="cycleLighting()" class="px-3 py-2 rounded-xl text-xs font-medium bg-slateink-800/90 hover:bg-slateink-700 text-parchment-100 border border-brass-400/35 flex items-center gap-1.5 transition" title="Chuyển chế độ ánh sáng khuôn viên Harvard">
+        <span id="lighting-icon">☀️</span>
+        <span id="lighting-label" class="hidden sm:inline">Nắng Sáng</span>
+      </button>
+
+      <button onclick="openPrintMode()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-ivy-700 to-ivy-600 hover:from-ivy-600 hover:to-ivy-700 text-parchment-50 border border-brass-400/50 shadow-md flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5 text-brass-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+        <span>Xuất Hồ sơ PDF</span>
+      </button>
+
+      <button onclick="openSection('intro')" class="lg:hidden px-2.5 py-2 rounded-xl text-xs font-semibold bg-brass-500/20 text-brass-300 border border-brass-400/40">
+        Mục lục
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       3. MINI CAMERA CONTROLS (RIGHT SIDE)
+       ========================================================= -->
+  <div id="camera-controls" class="fixed right-3 top-20 z-20 flex flex-col gap-1.5">
+    <button id="btn-autorotate" onclick="toggleAutoRotate()" class="hud-panel w-10 h-10 rounded-xl text-parchment-100 hover:text-brass-300 flex items-center justify-center text-sm transition" title="Bật/Tắt tự động xoay">⟳</button>
+    <button onclick="resetOverview()" class="hud-panel w-10 h-10 rounded-xl text-parchment-100 hover:text-brass-300 flex items-center justify-center text-sm transition" title="Đặt lại góc nhìn toàn cảnh">⌖</button>
+  </div>
+
+  <!-- =========================================================
+       4. FLOATING LANDMARK CARD (PARCHMENT EDITORIAL)
+       ========================================================= -->
+  <div id="floating-card" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 w-[92vw] max-w-lg parchment-card rounded-2xl p-4 sm:p-5 transition-all duration-300">
+    <button onclick="hideFloatingCard()" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-parchment-200 hover:bg-slateink-800 text-slateink-700 hover:text-parchment-50 flex items-center justify-center text-xs font-bold transition" title="Ẩn thẻ để ngắm khuôn viên 3D">✕</button>
+    <div class="flex items-start gap-3.5 pr-6">
+      <div id="fc-icon" class="w-11 h-11 rounded-xl bg-ivy-700 border border-brass-400 text-brass-300 flex items-center justify-center text-xl shrink-0 shadow">🏛️</div>
+      <div class="min-w-0">
+        <div id="fc-badge" class="text-[10px] font-bold uppercase tracking-widest text-brass-600 mb-0.5">Trạm 1 / 5 • Harvard Yard Heritage</div>
+        <h2 id="fc-title" class="font-serif font-bold text-slateink-900 text-xl leading-tight">Johnston Gate & Tượng Đồng Học Giả</h2>
+        <p id="fc-desc" class="text-xs text-slateink-700 mt-1 leading-relaxed">Cổng vòm sắt rèn cổ điển dẫn vào Harvard Yard. Khám phá hồ sơ cá nhân Phạm Hữu Tiến (K70 LKD A), mục tiêu học bổng và lộ trình 4 chặng tương lai.</p>
+      </div>
+    </div>
+    <div class="mt-3.5 flex flex-wrap items-center gap-2">
+      <button onclick="openCurrentBuildingContent()" class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-ivy-700 hover:bg-ivy-800 text-parchment-50 border border-brass-400/40 text-xs font-semibold shadow-sm transition flex items-center justify-center gap-1.5">
+        <span>Đọc hồ sơ chi tiết</span>
+        <span class="text-brass-300">→</span>
+      </button>
+      <button onclick="nextBuilding()" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-parchment-200 hover:bg-parchment-300 text-slateink-900 border border-brass-400/40 text-xs font-semibold transition">
+        Tòa nhà tiếp theo ↻
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       5. BOTTOM CAMPUS MAP BAR (5 HARVARD LANDMARKS)
+       ========================================================= -->
+  <div id="bottom-dock" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto custom-scroll">
+    <div class="hud-panel rounded-2xl p-1.5 flex items-center gap-1 w-max">
+      <button onclick="focusBuilding(0, false)" id="dock-0" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition bg-ivy-700 text-parchment-50 border border-brass-400/50">
+        <span>🏛️</span><span>Johnston Gate</span>
+      </button>
+      <button onclick="focusBuilding(1, false)" id="dock-1" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition text-parchment-200 hover:bg-white/10 hover:text-brass-300">
+        <span>📚</span><span>Widener Library</span>
+      </button>
+      <button onclick="focusBuilding(2, false)" id="dock-2" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition text-parchment-200 hover:bg-white/10 hover:text-brass-300">
+        <span>⚖️</span><span>Langdell Hall</span>
+      </button>
+      <button onclick="focusBuilding(3, false)" id="dock-3" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition text-parchment-200 hover:bg-white/10 hover:text-brass-300">
+        <span>🧱</span><span>Massachusetts Hall</span>
+      </button>
+      <button onclick="focusBuilding(4, false)" id="dock-4" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition text-parchment-200 hover:bg-white/10 hover:text-brass-300">
+        <span>⛪</span><span>Memorial Church</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       6. ACADEMIC EDITORIAL MODAL / DRAWER (PARCHMENT #F6F3EC)
+       ========================================================= -->
+  <div id="content-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-2 sm:p-5 bg-slateink-950/60 backdrop-blur-sm">
+    <div class="bg-parchment-100 w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl border border-brass-400/60 flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-slateink-900 via-ivy-800 to-slateink-900 text-parchment-50 px-5 sm:px-7 py-4 border-b border-brass-400/40 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="modal-icon" class="text-2xl">🏛️</span>
+          <div class="min-w-0">
+            <div id="modal-subtitle" class="text-[10px] uppercase tracking-widest text-brass-300 font-semibold">VNU-UL Digital Portfolio • Harvard Heritage</div>
+            <h2 id="modal-title" class="font-serif font-bold text-xl sm:text-2xl truncate text-parchment-50">Giới thiệu bản thân</h2>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="hidden md:flex items-center gap-1 bg-white/10 p-1 rounded-xl border border-brass-400/25">
+            <button onclick="openSection('intro')" class="modal-quick-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white/15 transition" data-sec="intro">Giới thiệu</button>
+            <button onclick="openSection('projects', currentProjectTab)" class="modal-quick-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white/15 transition" data-sec="projects">Dự án</button>
+            <button onclick="openSection('reflection')" class="modal-quick-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white/15 transition" data-sec="reflection">Tổng kết & Rubric</button>
+          </div>
+          <button onclick="closeModal()" class="px-3 py-1.5 rounded-xl bg-brass-500/20 hover:bg-brass-500/35 text-brass-300 border border-brass-400/40 text-xs font-semibold flex items-center gap-1 transition">
+            <span>✕</span><span class="hidden sm:inline">Thu gọn về 3D</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Quick Tabs -->
+      <div class="flex md:hidden items-center gap-1.5 px-4 py-2 bg-parchment-200 border-b border-parchment-300 overflow-x-auto shrink-0">
+        <button onclick="openSection('intro')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-parchment-50 text-slateink-900 border border-brass-400/40 shrink-0">Giới thiệu</button>
+        <button onclick="openSection('projects', currentProjectTab)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-parchment-50 text-slateink-900 border border-brass-400/40 shrink-0">Dự án (6 Bài + Zapier)</button>
+        <button onclick="openSection('reflection')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-parchment-50 text-slateink-900 border border-brass-400/40 shrink-0">Tổng kết & Rubric</button>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <div id="modal-body" class="p-5 sm:p-7 overflow-y-auto custom-scroll flex-1 bg-parchment-100 text-slateink-800">
+        <!-- Rendered Dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       7. ACADEMIC PRINT / PDF DOSSIER MODE
+       ========================================================= -->
+  <div id="print-dossier">
+    <div id="print-toolbar" class="sticky top-0 z-50 bg-slateink-900 text-parchment-50 px-4 sm:px-8 py-3 border-b border-brass-400/40 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-3">
+        <span class="text-xl">📜</span>
+        <div>
+          <div class="font-serif font-bold text-base tracking-wide text-brass-300">Chế độ Hồ sơ Học thuật Toàn văn (Academic Print Dossier)</div>
+          <div class="text-[11px] text-parchment-300">Sẵn sàng xuất PDF lưu trữ: Trang bìa, Mục lục, Giới thiệu, 6 Bài tập, Zapier, 2 Infographic & Rubric</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-ivy-700 hover:bg-ivy-600 text-parchment-50 border border-brass-400/50 text-xs font-semibold shadow transition flex items-center gap-1.5">
+          <span>🖨️</span><span>In / Lưu thành file PDF</span>
+        </button>
+        <button onclick="closePrintMode()" class="px-3.5 py-2 rounded-xl bg-slateink-800 hover:bg-slateink-700 text-parchment-200 text-xs font-medium border border-parchment-400/30 transition">
+          ← Quay lại Harvard 3D
+        </button>
+      </div>
+    </div>
+
+    <div id="print-content" class="max-w-4xl mx-auto px-6 py-8 bg-white text-slateink-900">
+      <!-- Populated Dynamically -->
+    </div>
+  </div>
+
+  <!-- =========================================================
+       JAVASCRIPT: CONTENT ENGINE + PROCEDURAL HARVARD 3D WORLD
+       ========================================================= -->
+  <script>
+    // =========================================================
+    // A. APPLICATION STATE & HARVARD LANDMARKS CONFIG
+    // =========================================================
+    let currentBuildingIdx = 0;
+    let currentProjectTab = 'bai1';
+    let currentBai2Filter = 'all';
+    let currentBai3Task = 0;
+    let finderFolder = 'root'; // 'root' | 'thuchanh' | 'tailieu'
+    let lightingMode = 0; // 0: Morning, 1: Golden Autumn, 2: Evening Quad
+    let autoRotate = true;
+
+    const BUILDINGS = [
+      {
+        id: 'johnston',
+        icon: '🏛️',
+        badge: 'Trạm 1 / 5 • Harvard Yard Entrance',
+        title: 'Johnston Gate & Tượng Đồng Học Giả',
+        shortName: 'Johnston Gate',
+        roleTag: 'Giới thiệu',
+        desc: 'Cổng vòm sắt rèn cổ điển và tượng đài đồng trung tâm. Khám phá hồ sơ cá nhân Phạm Hữu Tiến (K70 LKD A), sở thích bóng đá, mục tiêu học bổng và lộ trình 4 chặng tương lai.',
+        section: 'intro',
+        subTab: null,
+        pos: { x: 0, y: 6.2, z: 22 },
+        camPos: { x: 0, y: 11, z: 40 },
+        lookAt: { x: 0, y: 3, z: 12 }
+      },
+      {
+        id: 'widener',
+        icon: '📚',
+        badge: 'Trạm 2 / 5 • Beaux-Arts Library',
+        title: 'Widener Library',
+        shortName: 'Widener Library',
+        roleTag: 'Bài 1 & Bài 2',
+        desc: 'Thư viện đồ sộ với cầu thang đá granite và hàng cột Corinthian. Trưng bày Bài 1 (Quản lý tệp macOS Finder) & Bài 2 (Tìm kiếm học thuật >4 toán tử & 10 nguồn Luật Kinh tế).',
+        section: 'projects',
+        subTab: 'bai1',
+        pos: { x: 0, y: 12.5, z: -22 },
+        camPos: { x: 0, y: 14, z: 3 },
+        lookAt: { x: 0, y: 5, z: -22 }
+      },
+      {
+        id: 'langdell',
+        icon: '⚖️',
+        badge: 'Trạm 3 / 5 • Harvard Law School',
+        title: 'Langdell Hall – Harvard Law Library',
+        shortName: 'Langdell Hall',
+        roleTag: 'Bài 3 & Bài 6',
+        desc: 'Tòa nhà Trường Luật trang nghiêm với hàng cột đá vôi dài. Trưng bày Bài 3 (Kỹ thuật Prompt Engineering trên GPT-4o) & Bài 6 (AI Có trách nhiệm & Infographic 6 nguyên tắc).',
+        section: 'projects',
+        subTab: 'bai3',
+        pos: { x: -24, y: 10.5, z: -3 },
+        camPos: { x: -6, y: 13, z: 14 },
+        lookAt: { x: -24, y: 4.5, z: -3 }
+      },
+      {
+        id: 'masshall',
+        icon: '🧱',
+        badge: 'Trạm 4 / 5 • Georgian Brick Heritage',
+        title: 'Massachusetts Hall & Sever Hall',
+        shortName: 'Massachusetts Hall',
+        roleTag: 'Bài 4 & Zapier',
+        desc: 'Cụm tòa nhà gạch cổ đặc trưng Harvard Yard với mái đá phiến và dây thường xuân. Trưng bày Bài 4 (Cộng tác nhóm NCKH 9 người) & Dự án Mở rộng Tự động hóa Zapier.',
+        section: 'projects',
+        subTab: 'bai4',
+        pos: { x: 23, y: 10.2, z: 4 },
+        camPos: { x: 6, y: 12.5, z: 20 },
+        lookAt: { x: 23, y: 4.5, z: 4 }
+      },
+      {
+        id: 'memorial',
+        icon: '⛪',
+        badge: 'Trạm 5 / 5 • Tercentenary Lawn',
+        title: 'Memorial Church & Tháp Chuông Trắng',
+        shortName: 'Memorial Church',
+        roleTag: 'Bài 5 & Tổng kết',
+        desc: 'Nhà thờ Georgian với tháp chuông trắng thanh thoát giữa thảm cỏ và tán sồi New England. Trưng bày Bài 5 (Infographic V3 thuê trọ) & Trang Tổng kết – Đối chiếu Rubric.',
+        section: 'reflection',
+        subTab: null,
+        pos: { x: 20, y: 15.5, z: -18 },
+        camPos: { x: 4, y: 14, z: -3 },
+        lookAt: { x: 20, y: 6.5, z: -18 }
+      }
+    ];
+
+    // =========================================================
+    // B. STRUCTURED ACADEMIC DATA
+    // =========================================================
+    const BAI2_SOURCES = [
+      { stt: 1, title: "Nguyễn, V. A. (2022). 'Bàn về chế tài phạt vi phạm hợp đồng theo Luật Thương mại 2005 – Bất cập và kiến nghị hoàn thiện'. Tạp chí Luật học, số 4(263), tr. 15–28.", type: "Bài báo khoa học", cat: "journal", criteria: "Tác giả uy tín, tạp chí chuyên ngành có phản biện kín.", rank: "Rất cao (Mức 4)" },
+      { stt: 2, title: "Trần, H. B. (2023). 'Thực tiễn giải quyết tranh chấp hợp đồng thương mại và bài học cho doanh nghiệp Việt Nam'. Tạp chí Nghiên cứu Lập pháp, số 12(484), tr. 45–56.", type: "Bài báo khoa học", cat: "journal", criteria: "Phân tích thực tiễn lập pháp sâu sắc, trích dẫn chuẩn.", rank: "Rất cao (Mức 4)" },
+      { stt: 3, title: "Lê, M. C. (2021). 'Xác định mức bồi thường thiệt hại trong vi phạm hợp đồng thương mại: Góc nhìn từ án lệ'. Tạp chí Tòa án nhân dân, số 8, tr. 22–30.", type: "Bài báo khoa học", cat: "journal", criteria: "Dựa trên án lệ thực tế từ Tòa án nhân dân.", rank: "Rất cao (Mức 4)" },
+      { stt: 4, title: "Phạm, D. D. (2024). 'Hoàn thiện quy định pháp luật về trách nhiệm dân sự do vi phạm hợp đồng trong bối cảnh hội nhập'. Tạp chí Khoa học pháp lý Việt Nam, số 3(142), tr. 12–24.", type: "Bài báo khoa học", cat: "journal", criteria: "Cập nhật các vấn đề hội nhập quốc tế mới nhất.", rank: "Rất cao (Mức 4)" },
+      { stt: 5, title: "Hoàng, E. E. (2023). 'Ảnh hưởng của sự kiện bất khả kháng đối với trách nhiệm thực hiện hợp đồng thương mại'. Tạp chí Luật gia, số 9, tr. 34–42.", type: "Bài báo khoa học", cat: "journal", criteria: "Phân tích chuyên sâu về sự kiện bất khả kháng.", rank: "Cao (Mức 3)" },
+      { stt: 6, title: "Trường Đại học Luật Hà Nội (2022). Giáo trình Luật Thương mại Việt Nam (Tập 2). Nxb. Tư pháp, Hà Nội.", type: "Sách chuyên khảo", cat: "book", criteria: "Giáo trình chính thống của cơ sở đào tạo luật trọng điểm.", rank: "Rất cao (Mức 4)" },
+      { stt: 7, title: "Bộ Tư pháp (2021). Bình luận khoa học Bộ luật Dân sự năm 2015 và Luật Thương mại năm 2005. Nxb. Chính trị Quốc gia Sự thật.", type: "Sách chuyên khảo", cat: "book", criteria: "Bình luận khoa học chuẩn mực từ cơ quan quản lý nhà nước.", rank: "Rất cao (Mức 4)" },
+      { stt: 8, title: "Quốc hội nước CHXHCN Việt Nam (2005). Luật Thương mại số 36/2005/QH11.", type: "CSDL Học thuật", cat: "open", criteria: "Văn bản quy phạm pháp luật gốc có hiệu lực pháp lý.", rank: "Tuyệt đối (Mức 4)" },
+      { stt: 9, title: "Công ty Luật Baker & McKenzie (2023). Báo cáo tổng quan về tranh chấp hợp đồng thương mại tại Việt Nam 2022–2023 (bakermckenzie.com).", type: "Nguồn mở", cat: "open", criteria: "Báo cáo thị trường chuyên nghiệp từ hãng luật quốc tế.", rank: "Cao (Mức 3)" },
+      { stt: 10, title: "Trung tâm Trọng tài Quốc tế Việt Nam – VIAC (2024). Bản án và Phán quyết trọng tài tiêu biểu về tranh chấp hợp đồng (viac.vn).", type: "Nguồn mở", cat: "open", criteria: "Phán quyết trọng tài thực tế từ trung tâm trọng tài lớn.", rank: "Rất cao (Mức 4)" }
+    ];
+
+    const BAI3_TASKS = [
+      {
+        name: "Tác vụ 1: Tóm tắt bài đọc học thuật (AI trong Giáo dục)",
+        goal: "Nén thông tin khoa học có hệ thống (lossless compression), giữ trọn mục tiêu, phương pháp, số liệu định lượng và đánh giá hạn chế.",
+        basicPrompt: '"Hãy tóm tắt bài nghiên cứu sau đây về Trí tuệ nhân tạo trong Giáo dục: [Dán đoạn văn bản bài đọc]"',
+        basicOut: "Đoạn văn ngắn ~100 từ, trôi chảy nhưng chung chung, bỏ sót phương pháp nghiên cứu và số liệu thực nghiệm.",
+        structPrompt: '"Tóm tắt bài nghiên cứu về AI trong Giáo dục: Độ dài 300–400 từ; Cấu trúc 4 phần (1. Mục tiêu; 2. Phương pháp; 3. Kết quả chính; 4. Hạn chế & Hướng phát triển); trình bày danh sách gạch đầu dòng."',
+        structOut: "Chia rõ 4 phần, dung lượng 320 từ, sạch sẽ và dễ đọc nhưng thiếu chiều sâu phản biện học thuật.",
+        advPrompt: '[ROLE] Chuyên gia Phân tích Tài liệu Học thuật.\n[TASK] Tóm tắt phục vụ báo cáo chuyên đề cao học.\n[CHAIN-OF-THOUGHT] Bước 1: Câu hỏi & giả thuyết → Bước 2: 3–5 kết quả định lượng/định tính → Bước 3: Giá trị thực tiễn & hạn chế.\n[FEW-SHOT] Xuất bảng 3 cột: Hạng mục | Nội dung | Đánh giá.',
+        advOut: "Xuất Bảng tổng hợp chuyên nghiệp (Hạng mục | Nội dung | Đánh giá), chỉ rõ 4 số liệu thực nghiệm trọng tâm và đánh giá phản biện sắc sảo."
+      },
+      {
+        name: "Tác vụ 2: Giải thích khái niệm phức tạp (Thuật toán Di truyền)",
+        goal: "Chuyển hóa lý thuyết trừu tượng sang ngôn ngữ trực quan qua phép ẩn dụ sinh học mà không làm sai lệch bản chất khoa học.",
+        basicPrompt: '"Giải thích khái niệm Thuật toán Di truyền (Genetic Algorithm) là gì?"',
+        basicOut: "Định nghĩa giáo khoa khô khan, lặp lại nhiều thuật ngữ khó (nhiễm sắc thể số, hàm mục tiêu).",
+        structPrompt: '"Giải thích Thuật toán Di truyền cho học sinh THPT theo 3 phần: 1. Định nghĩa đơn giản; 2. Ví dụ thực tế; 3. Các bước hoạt động chính."',
+        structOut: "Bố cục 3 phần dễ hiểu hơn, có ví dụ bài toán người du lịch chọn đường đi phù hợp học sinh THPT.",
+        advPrompt: '[ROLE] Giáo sư Khoa học Máy tính có tài diễn đạt sinh động.\n[ANALOGY & COT] Ẩn dụ "Chọn lọc tự nhiên & Tiến hóa": B1 Khởi tạo quần thể (Population) → B2 Hàm thích nghi (Fitness) → B3 Lai ghép (Crossover) & Đột biến (Mutation) → B4 Lặp thế hệ.\n[FORMAT] Kèm sơ đồ ký tự ASCII Crossover & Bảng đối chiếu Sinh học vs Tin học.',
+        advOut: "Bài giảng sinh động dùng ẩn dụ 'Trò chơi chọn lọc tự nhiên', kèm sơ đồ ASCII mô tả quá trình lai ghép và Bảng đối chiếu thuật ngữ Sinh – Tin cực kỳ trực quan."
+      },
+      {
+        name: "Tác vụ 3: Tạo bộ câu hỏi ôn tập (Mô hình OSI & TCP/IP)",
+        goal: "Xây dựng công cụ Active Recall đa tầng nhận thức theo thang Bloom (Hiểu → Ứng dụng → Phân tích sự cố mạng).",
+        basicPrompt: '"Tạo cho tôi 5 câu hỏi ôn tập trắc nghiệm về chủ đề Mô hình OSI trong mạng máy tính."',
+        basicOut: "5 câu hỏi nhận biết bề nổi ('Tầng 3 là tầng gì?'), đáp án nhiễu quá dễ loại trừ, không có giải thích.",
+        structPrompt: '"Tạo 5 câu trắc nghiệm Mô hình OSI 7 tầng, 4 lựa chọn A–D, phân bổ từ Nhận biết đến Phân tích, kèm đáp án đúng và giải thích ngắn cuối bài."',
+        structOut: "Có 5 câu phân cấp độ khó, cuối bài có đáp án kèm 1–2 câu giải thích ngắn lý do chọn đáp án đúng.",
+        advPrompt: '[ROLE] Chuyên gia Kỹ thuật Mạng (CCNP/CCIE) & Giảng viên ra đề đại học.\n[BLOOM TAXONOMY] Câu 1: Hiểu (Tầng 2 vs 3); Câu 2–3: Ứng dụng (Encapsulation); Câu 4–5: Phân tích sự cố (Troubleshooting mất kết nối).\n[FEW-SHOT] Kịch bản thực tế + giải thích tại sao đáp án đúng VÀ tại sao 3 đáp án nhiễu sai.',
+        advOut: "Bộ câu hỏi tình huống xử lý sự cố mạng thực tế (Troubleshooting) kèm phân tích sâu bản chất đúng và lỗi sai của từng phương án nhiễu."
+      }
+    ];
+
+    // =========================================================
+    // C. EDITORIAL HTML TEMPLATES (REUSED IN MODAL & PRINT PDF)
+    // =========================================================
+
+    function getIntroHTML() {
+      return `
+        <div class="space-y-6">
+          <!-- Profile Header -->
+          <div class="bg-parchment-50 rounded-2xl p-6 border border-brass-400/45 shadow-sm flex flex-col md:flex-row gap-6 items-center md:items-start">
+            <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-slateink-900 to-ivy-800 border-2 border-brass-400 text-brass-300 flex flex-col items-center justify-center shadow-lg shrink-0">
+              <span class="font-serif text-4xl font-bold tracking-tight">PT</span>
+              <span class="text-[10px] font-mono uppercase tracking-widest text-parchment-300 mt-0.5">25063333</span>
+            </div>
+            <div class="flex-1 text-center md:text-left">
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ivy-50 text-ivy-700 text-[11px] font-semibold border border-ivy-600/25 mb-2">
+                <span>⚖️</span><span>Trường Đại học Luật – Đại học Quốc gia Hà Nội (VNU-UL)</span>
+              </div>
+              <h3 class="font-serif text-3xl sm:text-4xl font-bold text-slateink-900 leading-none">Phạm Hữu Tiến</h3>
+              <p class="text-sm text-slateink-700 mt-2">Sinh viên ngành <strong class="text-ivy-700">Luật Kinh doanh</strong> • Lớp <strong>K70 LKD A</strong> • MSSV: <span class="font-mono font-semibold">25063333</span></p>
+              <div class="mt-3 flex flex-wrap justify-center md:justify-start gap-2 text-xs">
+                <span class="px-3 py-1.5 rounded-xl bg-parchment-200 text-slateink-800 border border-parchment-300 font-medium">📧 phamhuutienhn@gmail.com</span>
+                <span class="px-3 py-1.5 rounded-xl bg-parchment-200 text-slateink-800 border border-parchment-300 font-medium">⚽ Bóng đá (Đội tuyển Luật Kinh doanh)</span>
+                <span class="px-3 py-1.5 rounded-xl bg-parchment-200 text-slateink-800 border border-parchment-300 font-medium">🏆 Mục tiêu: Học bổng Xuất sắc</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Goals & Portfolio Purpose -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300 shadow-sm">
+              <h4 class="font-serif font-bold text-ivy-700 text-xl mb-2 flex items-center gap-2"><span>🎯</span><span>Mục tiêu Học tập & Rèn luyện</span></h4>
+              <p class="text-xs sm:text-sm text-slateink-700 leading-relaxed">
+                Chinh phục <strong>học bổng khuyến khích học tập xuất sắc</strong>, xây dựng nền tảng chuyên sâu về Luật Kinh doanh (Luật Dân sự, Luật Thương mại, giải quyết tranh chấp) kết hợp năng lực công nghệ số & trí tuệ nhân tạo có trách nhiệm. Song hành cùng học tập là niềm đam mê thể thao, đặc biệt là bóng đá giúp rèn luyện thể lực và tinh thần đồng đội.
+              </p>
+            </div>
+            <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300 shadow-sm">
+              <h4 class="font-serif font-bold text-ivy-700 text-xl mb-2 flex items-center gap-2"><span>📜</span><span>Mục tiêu xây dựng Portfolio</span></h4>
+              <ul class="text-xs sm:text-sm text-slateink-700 space-y-1.5 list-disc pl-4 leading-relaxed">
+                <li>Hệ thống hóa và trình diễn toàn diện năng lực số từ học phần <em>Nhập môn Công nghệ số & Ứng dụng AI</em>.</li>
+                <li>Lưu trữ khoa học 6 bài tập thành phần + dự án tự động hóa Zapier cùng minh chứng thực tế.</li>
+                <li>Xây dựng hồ sơ năng lực số chuẩn mực phục vụ săn học bổng, NCKH và ứng tuyển vị trí Pháp chế doanh nghiệp.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- 4-Stage Future Timeline -->
+          <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300 shadow-sm">
+            <h4 class="font-serif font-bold text-slateink-900 text-xl mb-4 flex items-center gap-2"><span>🧭</span><span>Lộ trình phát triển tương lai (4 Chặng)</span></h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="p-4 rounded-xl bg-parchment-100 border border-brass-400/40">
+                <div class="font-mono text-[11px] font-bold text-brass-600 mb-1">CHẶNG 01</div>
+                <div class="font-bold text-slateink-900 text-sm mb-1">Pháp chế Doanh nghiệp</div>
+                <p class="text-xs text-slateink-700 leading-relaxed">Tích lũy kinh nghiệm thực chiến về hợp đồng thương mại, quản trị rủi ro pháp lý và tuân thủ doanh nghiệp.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-ivy-50/70 border border-ivy-600/25">
+                <div class="font-mono text-[11px] font-bold text-ivy-700 mb-1">CHẶNG 02</div>
+                <div class="font-bold text-slateink-900 text-sm mb-1">Học Cao học (Thạc sĩ)</div>
+                <p class="text-xs text-slateink-700 leading-relaxed">Đào sâu nghiên cứu chuyên ngành Luật Kinh tế & Pháp luật công nghệ số ở bậc sau đại học.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-parchment-100 border border-brass-400/40">
+                <div class="font-mono text-[11px] font-bold text-brass-600 mb-1">CHẶNG 03</div>
+                <div class="font-bold text-slateink-900 text-sm mb-1">Khởi nghiệp & Kinh doanh</div>
+                <p class="text-xs text-slateink-700 leading-relaxed">Khi đã tích lũy đủ nguồn vốn, mạng lưới và nền tảng pháp lý vững chắc, tự vận hành mô hình kinh doanh riêng.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-ivy-50/70 border border-ivy-600/25">
+                <div class="font-mono text-[11px] font-bold text-ivy-700 mb-1">CHẶNG 04</div>
+                <div class="font-bold text-slateink-900 text-sm mb-1">Trải nghiệm & Du lịch</div>
+                <p class="text-xs text-slateink-700 leading-relaxed">Khám phá văn hóa, kiến trúc và mở rộng thế giới quan qua những chuyến du lịch trong và ngoài nước.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getBai1HTML(isPrint = false) {
+      let finderItems = '';
+      let breadcrumb = 'iCloud Drive › Tài liệu';
+      if (isPrint || finderFolder === 'tailieu') {
+        breadcrumb = 'iCloud Drive › Tài liệu › ThucHanh_PhamHuuTien › TaiLieu';
+        finderItems = `
+          <div class="p-3 rounded-xl bg-slateink-800/80 border border-brass-400/25 flex items-center gap-3"><span class="text-2xl">📄</span><div><div class="font-mono text-xs text-parchment-50 font-semibold">GhiChuQuanTrong.txt</div><div class="text-[10px] text-parchment-400">16 KB • Đổi tên từ GhiChu.txt & sao chép an toàn</div></div></div>
+          <div class="p-3 rounded-xl bg-slateink-800/80 border border-brass-400/25 flex items-center gap-3"><span class="text-2xl">📄</span><div><div class="font-mono text-xs text-parchment-50 font-semibold">DiChuyen.txt</div><div class="text-[10px] text-parchment-400">36 KB • Di chuyển & kiểm thử khôi phục từ Thùng rác</div></div></div>
+        `;
+      } else if (finderFolder === 'thuchanh') {
+        breadcrumb = 'iCloud Drive › Tài liệu › ThucHanh_PhamHuuTien';
+        finderItems = `
+          <button onclick="setFinderFolder('tailieu')" class="p-3 rounded-xl bg-slateink-800/80 hover:bg-ivy-700/60 border border-brass-400/35 flex items-center gap-3 text-left transition"><span class="text-2xl">📁</span><div><div class="font-mono text-xs text-brass-300 font-semibold">TaiLieu/</div><div class="text-[10px] text-parchment-300">Bấm để mở thư mục con (2 tệp)</div></div></button>
+          <div class="p-3 rounded-xl bg-slateink-800/80 border border-white/10 flex items-center gap-3"><span class="text-2xl">📄</span><div><div class="font-mono text-xs text-parchment-100">GhiChuQuanTrong.txt</div><div class="text-[10px] text-parchment-400">16 KB • Bản gốc đã đổi tên</div></div></div>
+        `;
+      } else {
+        finderItems = `
+          <button onclick="setFinderFolder('thuchanh')" class="p-3 rounded-xl bg-slateink-800/80 hover:bg-ivy-700/60 border border-brass-400/35 flex items-center gap-3 text-left transition"><span class="text-2xl">📁</span><div><div class="font-mono text-xs text-brass-300 font-semibold">ThucHanh_PhamHuuTien/</div><div class="text-[10px] text-parchment-300">Bấm để mở thư mục thực hành</div></div></button>
+          <div class="p-3 rounded-xl bg-slateink-800/80 border border-white/10 flex items-center gap-3"><span class="text-2xl">📕</span><div><div class="font-mono text-xs text-parchment-100">25063333-Giaybao...n.pdf</div><div class="text-[10px] text-parchment-400">Hồ sơ nhập học VNU-UL</div></div></div>
+          <div class="p-3 rounded-xl bg-slateink-800/80 border border-white/10 flex items-center gap-3"><span class="text-2xl">📁</span><div><div class="font-mono text-xs text-parchment-100">01_HocTap_K70LKDA/</div><div class="text-[10px] text-parchment-400">Luật Thương mại • Luật Dân sự • AI</div></div></div>
+          <div class="p-3 rounded-xl bg-slateink-800/80 border border-white/10 flex items-center gap-3"><span class="text-2xl">📁</span><div><div class="font-mono text-xs text-parchment-100">02_NCKH_LuatTu/</div><div class="text-[10px] text-parchment-400">01_HanhChinh • 02_TaiLieu • 03_BanThao</div></div></div>
+        `;
+      }
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-brass-600">Bài 1 • Mục 1.4 – Quản lý tệp tin & Thư mục trên macOS</div>
+            <h3 class="font-serif font-bold text-slateink-900 text-2xl mt-0.5">Thiết kế Cấu trúc Thư mục Khoa học & Vòng đời Quản lý Tệp tin</h3>
+            <p class="text-xs sm:text-sm text-slateink-700 mt-1"><strong>Mục tiêu:</strong> Chuẩn hóa không gian lưu trữ học thuật trên macOS/iCloud Drive, thực hành đầy đủ thao tác tạo – đổi tên – sao chép – di chuyển – xóa & khôi phục tệp, áp dụng quy tắc đặt tên chuẩn hóa cho toàn bộ học kỳ.</p>
+          </div>
+
+          <!-- Interactive macOS Finder Simulation -->
+          <div class="bg-slateink-900 text-parchment-100 rounded-2xl overflow-hidden border border-brass-400/40 shadow-md">
+            <div class="bg-slateink-950 px-4 py-2.5 flex items-center justify-between border-b border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-amber-600/80"></span>
+                <span class="w-3 h-3 rounded-full bg-brass-400/80"></span>
+                <span class="w-3 h-3 rounded-full bg-ivy-600"></span>
+                <span class="font-mono text-xs text-parchment-300 ml-2">${breadcrumb}</span>
+              </div>
+              ${!isPrint ? `
+                <div class="flex gap-1.5 text-[11px]">
+                  <button onclick="setFinderFolder('root')" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 ${finderFolder==='root'?'text-brass-300 font-bold':''}">Tài liệu</button>
+                  <button onclick="setFinderFolder('thuchanh')" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 ${finderFolder==='thuchanh'?'text-brass-300 font-bold':''}">ThucHanh</button>
+                  <button onclick="setFinderFolder('tailieu')" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 ${finderFolder==='tailieu'?'text-brass-300 font-bold':''}">TaiLieu</button>
+                </div>
+              ` : ''}
+            </div>
+            <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">${finderItems}</div>
+          </div>
+
+          <!-- Naming Convention & 8 Steps -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300 space-y-3">
+              <h4 class="font-serif font-bold text-slateink-900 text-lg">🏷️ Quy tắc Đặt tên Tệp Khoa học (Mức 4)</h4>
+              <div class="p-3 rounded-xl bg-ivy-50 border border-ivy-600/30 font-mono text-xs text-ivy-800 font-semibold break-all">
+                [MaPhan]_[NoiDung]_[TenNguoiPhuTrach]_[YYYYMMDD].[ext]
+              </div>
+              <p class="text-xs text-slateink-700"><strong>Ví dụ thực tế:</strong> <code class="font-mono bg-parchment-200 px-1.5 py-0.5 rounded">01_DeCuongChiTiet_Tien_20261110.docx</code></p>
+              <ul class="text-xs text-slateink-700 space-y-1.5 list-disc pl-4">
+                <li><strong>Không dấu, không khoảng trắng:</strong> Tránh lỗi mã hóa ký tự khi đồng bộ đa hệ điều hành (macOS – Windows – Drive).</li>
+                <li><strong>Ngày chuẩn YYYYMMDD:</strong> Tự động sắp xếp theo trình tự thời gian mới nhất.</li>
+                <li><strong>Hiệu quả thực tế:</strong> Giảm thời gian tìm kiếm tài liệu pháp lý xuống <strong>dưới 10 giây</strong>.</li>
+              </ul>
+            </div>
+
+            <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300">
+              <h4 class="font-serif font-bold text-slateink-900 text-lg mb-2.5">⚙️ Quy trình 6 Thao tác Thực hành Đã Kiểm chứng</h4>
+              <ol class="text-xs text-slateink-700 space-y-1.5 list-decimal pl-4 leading-relaxed">
+                <li>Tạo thư mục chuẩn <code>ThucHanh_PhamHuuTien</code> trong <code>iCloud Drive &gt; Tài liệu</code>.</li>
+                <li>Khởi tạo <code>GhiChu.txt</code> và đổi tên chuẩn hóa thành <code>GhiChuQuanTrong.txt</code>.</li>
+                <li>Tạo thư mục con <code>TaiLieu</code> và sao chép tệp vào bên trong.</li>
+                <li>Khởi tạo <code>DiChuyen.txt</code> và di chuyển trực tiếp vào <code>TaiLieu</code>.</li>
+                <li>Chuyển tệp vào Thùng rác, thực hành xóa vĩnh viễn tệp rác (<em>Xóa ngay lập tức</em>).</li>
+                <li>Khôi phục an toàn tệp quan trọng về đúng thư mục gốc bằng lệnh <em>Đưa trở lại (Put Back)</em>.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getBai2HTML(isPrint = false) {
+      const filtered = isPrint || currentBai2Filter === 'all'
+        ? BAI2_SOURCES
+        : BAI2_SOURCES.filter(s => s.cat === currentBai2Filter);
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-brass-600">Bài 2 • Mục 2.4 – Tìm kiếm & Đánh giá Thông tin Học thuật</div>
+            <h3 class="font-serif font-bold text-slateink-900 text-2xl mt-0.5">Trách nhiệm pháp lý của doanh nghiệp khi vi phạm hợp đồng thương mại</h3>
+            <p class="text-xs sm:text-sm text-slateink-700 mt-1">Chuyên ngành: <strong>Luật Kinh tế</strong> • Phạm vi thời gian: <strong>2020–2026</strong> • Triển khai đồng bộ trên 4 hệ thống nguồn: Google Scholar/CSDL ĐH Luật, Tạp chí chuyên ngành, Sách chuyên khảo và Nguồn mở uy tín.</p>
+          </div>
+
+          <!-- 5 Advanced Search Queries (>4 Operators) -->
+          <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300">
+            <h4 class="font-serif font-bold text-slateink-900 text-lg mb-3">🔎 Chiến lược 5 Chuỗi Truy vấn Thực chiến (Kết hợp >4 Toán tử Nâng cao)</h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+              <div class="p-3 rounded-xl bg-parchment-100 border border-parchment-300"><code class="font-mono text-ivy-800 font-semibold">"trách nhiệm pháp lý" AND "hợp đồng thương mại" filetype:pdf 2020..2026</code><p class="text-slateink-700 mt-1">Khớp cụm từ chính xác + lọc định dạng PDF + giới hạn giai đoạn cập nhật.</p></div>
+              <div class="p-3 rounded-xl bg-parchment-100 border border-parchment-300"><code class="font-mono text-ivy-800 font-semibold">site:hlu.edu.vn OR site:tapchitoaan.vn intitle:"phạt vi phạm"</code><p class="text-slateink-700 mt-1">Giới hạn tên miền học thuật/tòa án + bắt buộc từ khóa nằm ở tiêu đề.</p></div>
+              <div class="p-3 rounded-xl bg-parchment-100 border border-parchment-300"><code class="font-mono text-ivy-800 font-semibold">site:viac.vn "bồi thường thiệt hại" "Luật Thương mại 2005"</code><p class="text-slateink-700 mt-1">Truy xuất trực tiếp phán quyết trọng tài tiêu biểu từ VIAC.</p></div>
+              <div class="p-3 rounded-xl bg-parchment-100 border border-parchment-300"><code class="font-mono text-ivy-800 font-semibold">"sự kiện bất khả kháng" AND "hợp đồng" -quảngcáo -dịchvụ</code><p class="text-slateink-700 mt-1">Loại trừ bài viết thương mại bằng toán tử phủ định để giữ nguồn học thuật.</p></div>
+            </div>
+          </div>
+
+          <!-- Interactive 10-Source Evaluation Table -->
+          <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h4 class="font-serif font-bold text-slateink-900 text-lg">📚 Bảng Đánh giá Độ tin cậy 10 Tài liệu Tham khảo</h4>
+              ${!isPrint ? `
+                <div class="flex flex-wrap gap-1">
+                  <button onclick="setBai2Filter('all')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${currentBai2Filter==='all'?'bg-ivy-700 text-parchment-50':'bg-parchment-200 text-slateink-800'}">Tất cả (10)</button>
+                  <button onclick="setBai2Filter('journal')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${currentBai2Filter==='journal'?'bg-ivy-700 text-parchment-50':'bg-parchment-200 text-slateink-800'}">Bài báo KH (5)</button>
+                  <button onclick="setBai2Filter('book')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${currentBai2Filter==='book'?'bg-ivy-700 text-parchment-50':'bg-parchment-200 text-slateink-800'}">Sách CK (2)</button>
+                  <button onclick="setBai2Filter('open')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${currentBai2Filter==='open'?'bg-ivy-700 text-parchment-50':'bg-parchment-200 text-slateink-800'}">CSDL & Mở (3)</button>
+                </div>
+              ` : ''}
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slateink-900 text-parchment-50">
+                    <th class="py-2.5 px-3 text-center rounded-tl-lg">STT</th>
+                    <th class="py-2.5 px-3">Tài liệu tham khảo</th>
+                    <th class="py-2.5 px-3">Loại nguồn</th>
+                    <th class="py-2.5 px-3">Tiêu chí đánh giá</th>
+                    <th class="py-2.5 px-3 rounded-tr-lg">Xếp hạng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.map(s => `
+                    <tr class="border-b border-parchment-300 hover:bg-parchment-200/50 transition">
+                      <td class="py-2.5 px-3 font-mono font-bold text-ivy-700 text-center">${s.stt}</td>
+                      <td class="py-2.5 px-3 text-slateink-900">${s.title}</td>
+                      <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-parchment-200 text-slateink-800">${s.type}</span></td>
+                      <td class="py-2.5 px-3 text-slateink-700">${s.criteria}</td>
+                      <td class="py-2.5 px-3 whitespace-nowrap font-bold ${s.rank.includes('4') ? 'text-ivy-700' : 'text-brass-600'}">${s.rank}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[11px] text-slateink-700 mt-3 pt-2 border-t border-parchment-300"><strong>4 Tiêu chí thẩm định chuẩn:</strong> (1) Tác giả & Cơ quan xuất bản uy tín; (2) Phương pháp phân tích luật viết & án lệ khách quan; (3) Hệ thống trích dẫn minh bạch; (4) Tính cập nhật cao (2021–2024).</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function getBai3HTML(isPrint = false) {
+      const list = isPrint ? BAI3_TASKS : [BAI3_TASKS[currentBai3Task]];
+      return `
+        <div class="space-y-5">
+          <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-brass-600">Bài 3 • Mục 3.4 – Kỹ thuật Viết Prompt Hiệu quả (ChatGPT GPT-4o • 01/11/2026)</div>
+            <h3 class="font-serif font-bold text-slateink-900 text-2xl mt-0.5">Tối ưu hóa Năng lực LLMs qua 3 Tác vụ Học tập × 3 Cấp độ Prompt</h3>
+          </div>
+
+          ${!isPrint ? `
+            <div class="flex flex-wrap gap-2">
+              ${BAI3_TASKS.map((t, i) => `
+                <button onclick="setBai3Task(${i})" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition ${currentBai3Task===i ? 'bg-ivy-700 text-parchment-50 border border-brass-400/50 shadow' : 'bg-parchment-50 text-slateink-800 border border-parchment-300 hover:bg-parchment-200'}">
+                  Tác vụ ${i+1}: ${i===0?'Tóm tắt bài đọc':i===1?'Thuật toán Di truyền':'Mô hình OSI'}
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${list.map(t => `
+            <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300 space-y-4">
+              <div>
+                <h4 class="font-serif font-bold text-ivy-800 text-xl">${t.name}</h4>
+                <p class="text-xs text-slateink-700 mt-0.5"><strong>Mục tiêu:</strong> ${t.goal}</p>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl bg-parchment-100 border border-parchment-300 flex flex-col justify-between">
+                  <div>
+                    <div class="font-bold text-slateink-700 mb-1.5">1. Cơ bản (Basic)</div>
+                    <div class="font-mono text-[11px] bg-white p-2.5 rounded-lg border border-parchment-300 text-slateink-800 whitespace-pre-line">${t.basicPrompt}</div>
+                  </div>
+                  <div class="mt-3 pt-2 border-t border-parchment-300 text-slateink-700"><strong>Đầu ra GPT-4o:</strong> ${t.basicOut}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-brass-300/15 border border-brass-400/45 flex flex-col justify-between">
+                  <div>
+                    <div class="font-bold text-brass-600 mb-1.5">2. Cải tiến (Structured)</div>
+                    <div class="font-mono text-[11px] bg-white p-2.5 rounded-lg border border-brass-400/35 text-slateink-800 whitespace-pre-line">${t.structPrompt}</div>
+                  </div>
+                  <div class="mt-3 pt-2 border-t border-brass-400/35 text-slateink-800"><strong>Đầu ra GPT-4o:</strong> ${t.structOut}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-ivy-50 border border-ivy-600/35 flex flex-col justify-between">
+                  <div>
+                    <div class="font-bold text-ivy-800 mb-1.5">3. Nâng cao (Advanced)</div>
+                    <div class="font-mono text-[11px] bg-white p-2.5 rounded-lg border border-ivy-600/30 text-slateink-900 whitespace-pre-line">${t.advPrompt}</div>
+                  </div>
+                  <div class="mt-3 pt-2 border-t border-ivy-600/25 text-slateink-900"><strong class="text-ivy-800">Đầu ra GPT-4o:</strong> ${t.advOut}</div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300">
+              <h4 class="font-serif font-bold text-slateink-900 text-lg mb-2.5">🧠 Phân tích Sâu 4 Cơ chế LLM (Mức 4)</h4>
+              <ul class="text-xs text-slateink-700 space-y-2 leading-relaxed">
+                <li><strong>1. Constraints & Formatting:</strong> Thu hẹp không gian xác suất đầu ra (Output Space), loại bỏ câu trả lời trung bình hóa.</li>
+                <li><strong>2. Role Prompting:</strong> Kích hoạt vùng tri thức chuyên gia (Latent Space) tương ứng trong dữ liệu huấn luyện.</li>
+                <li><strong>3. Chain-of-Thought (CoT):</strong> Buộc AI suy luận qua các bước trung gian, giảm mạnh hiện tượng ảo giác (Hallucination).</li>
+                <li><strong>4. Few-Shot Prompting:</strong> Cung cấp mẫu đầu ra giúp AI chuẩn hóa bảng biểu và cấu trúc trắc nghiệm phức tạp.</li>
+              </ul>
+            </div>
+            <div class="bg-slateink-900 text-parchment-100 rounded-2xl p-5 border border-brass-400/40">
+              <h4 class="font-serif font-bold text-brass-300 text-lg mb-2.5">📌 Cheat-sheet Khung C.A.R.E & 5 Mẹo Thực chiến</h4>
+              <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+                <div class="p-2 rounded-lg bg-white/5 border border-white/10"><strong class="text-brass-300">C – Context:</strong> Ngữ cảnh & đối tượng</div>
+                <div class="p-2 rounded-lg bg-white/5 border border-white/10"><strong class="text-brass-300">A – Action:</strong> Động từ tác vụ rõ ràng</div>
+                <div class="p-2 rounded-lg bg-white/5 border border-white/10"><strong class="text-brass-300">R – Role:</strong> Nhập vai chuyên gia</div>
+                <div class="p-2 rounded-lg bg-white/5 border border-white/10"><strong class="text-brass-300">E – Execution:</strong> Định dạng & dung lượng</div>
+              </div>
+              <p class="text-[11px] text-parchment-300 leading-relaxed">
+                <strong>5 Mẹo:</strong> (1) Dùng con số cụ thể thay vì lệnh mơ hồ; (2) Dùng dấu phân cách <code>"""</code> hoặc <code>[]</code>; (3) Yêu cầu AI tự phản biện (Self-Correction); (4) Tinh chỉnh lặp lại (Iterative Prompting); (5) Luôn yêu cầu giải thích lý do các đáp án nhiễu sai.
+              </p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getBai4HTML() {
+      return `
+        <div class="space-y-5">
+          <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-brass-600">Bài 4 • Mục 4.4 – Công cụ Hợp tác Trực tuyến cho Dự án Nhóm</div>
+            <h3 class="font-serif font-bold text-slateink-900 text-2xl mt-0.5">Điều phối Nhóm NCKH 9 Thành viên bằng Hệ sinh thái 4 Công cụ Đồng bộ</h3>
+            <p class="text-xs sm:text-sm text-slateink-700 mt-1"><strong>Bối cảnh:</strong> Đề tài NCKH hiệu lực giao dịch dân sự dùng tài sản mã hóa làm trung gian quy đổi ngoại tệ (BLDS 2015 Điều 117 & 124, Luật Công nghiệp công nghệ số 2025). <strong>Vai trò của Tiến:</strong> Phụ trách khung lý luận Luật Tư & Điều phối tài nguyên phân nhóm.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+            <div class="bg-parchment-50 p-4 rounded-2xl border border-parchment-300">
+              <div class="flex items-center justify-between mb-1.5"><span class="font-bold text-slateink-900 text-sm">📋 1. Trello (Kanban + Butler)</span><span class="font-mono px-2 py-0.5 rounded bg-ivy-50 text-ivy-700 font-bold text-[10px]">4 lần/tuần</span></div>
+              <p class="text-slateink-700 leading-relaxed">4 cột trạng thái (To-do, Doing, Review, Done), Labels ưu tiên, gắn thẻ <strong>@Tiến</strong>, Due Date 100% thẻ và tự động hóa <strong>Butler</strong> nhắc hạn trước 24h.</p>
+            </div>
+            <div class="bg-parchment-50 p-4 rounded-2xl border border-parchment-300">
+              <div class="flex items-center justify-between mb-1.5"><span class="font-bold text-slateink-900 text-sm">📝 2. Google Docs (Cộng tác)</span><span class="font-mono px-2 py-0.5 rounded bg-ivy-50 text-ivy-700 font-bold text-[10px]">1.800 từ • 7 góp ý</span></div>
+              <p class="text-slateink-700 leading-relaxed">Biên soạn trực tiếp Chương 1, thực hiện 7 lượt <strong>Suggesting & Comments</strong> phản biện chéo mảng giao dịch P2P và kiểm soát bằng <strong>Version History</strong>.</p>
+            </div>
+            <div class="bg-parchment-50 p-4 rounded-2xl border border-parchment-300">
+              <div class="flex items-center justify-between mb-1.5"><span class="font-bold text-slateink-900 text-sm">☁️ 3. Google Drive (3 Tầng)</span><span class="font-mono px-2 py-0.5 rounded bg-ivy-50 text-ivy-700 font-bold text-[10px]">Tìm &lt; 10 giây</span></div>
+              <p class="text-slateink-700 leading-relaxed">Cây thư mục <code>01_HanhChinh</code>, <code>02_TaiLieuThamKhao</code>, <code>03_BanThaoSanPham</code>, 100% đặt tên chuẩn và phân quyền Editor / Commenter.</p>
+            </div>
+            <div class="bg-parchment-50 p-4 rounded-2xl border border-parchment-300">
+              <div class="flex items-center justify-between mb-1.5"><span class="font-bold text-slateink-900 text-sm">💬 4. Discord (Trello Webhook)</span><span class="font-mono px-2 py-0.5 rounded bg-ivy-50 text-ivy-700 font-bold text-[10px]">95% &lt; 2 giờ</span></div>
+              <p class="text-slateink-700 leading-relaxed">Phân kênh chuyên biệt, tích hợp <strong>Trello Webhook</strong> đẩy thông báo tức thì sang <code>#cap-nhat-tien-do</code> (3 chủ đề thảo luận, 14 phản hồi).</p>
+            </div>
+          </div>
+
+          <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300 overflow-x-auto">
+            <h4 class="font-serif font-bold text-slateink-900 text-lg mb-3">⚡ Bảng 3 Thách thức & Giải pháp Tối ưu Quy trình</h4>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slateink-900 text-parchment-50">
+                  <th class="py-2.5 px-3 rounded-tl-lg">Thách thức</th>
+                  <th class="py-2.5 px-3">Giải pháp triển khai</th>
+                  <th class="py-2.5 px-3 rounded-tr-lg">Kết quả (KPI)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-parchment-300"><td class="py-2.5 px-3 font-semibold">Xung đột ghi đè trên Google Docs</td><td class="py-2.5 px-3">Quy ước tác giả chính dùng Editing; góp ý bắt buộc dùng Suggesting + gắn thẻ tên.</td><td class="py-2.5 px-3 font-bold text-ivy-700">Giảm 100% lỗi ghi đè</td></tr>
+                <tr class="border-b border-parchment-300"><td class="py-2.5 px-3 font-semibold">Lộn xộn phiên bản file trên Drive</td><td class="py-2.5 px-3">Cây thư mục 3 cấp + chuẩn đặt tên thống nhất + phân quyền theo vai trò.</td><td class="py-2.5 px-3 font-bold text-ivy-700">100% chuẩn, tìm &lt; 10s</td></tr>
+                <tr><td class="py-2.5 px-3 font-semibold">Độ trễ phản hồi nhóm 9 người</td><td class="py-2.5 px-3">Tích hợp Trello Webhook sang Discord + gắn thẻ @Role theo phân nhóm.</td><td class="py-2.5 px-3 font-bold text-ivy-700">Phản hồi 95% trong 2h</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function getBai5HTML() {
+      return `
+        <div class="space-y-5">
+          <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-brass-600">Bài 5 • Mục 5.4 – Sáng tạo Nội dung Số với AI Tạo sinh</div>
+            <h3 class="font-serif font-bold text-slateink-900 text-2xl mt-0.5">Infographic: "5 Cạm bẫy Pháp lý Sinh viên Cần tránh khi Ký Hợp đồng Thuê trọ"</h3>
+            <p class="text-xs sm:text-sm text-slateink-700 mt-1">Ứng dụng <strong>AI Workflow Chaining</strong>: ChatGPT (R-C-T-F + Iterative Prompting V1→V2 rút gọn 30%) → DALL-E 3 / Gemini (Negative Constraints <code>"no text, pure white background"</code>) → Canva AI (Magic Design, Background Remover, lưới 12 cột & font Việt V2→V3).</p>
+          </div>
+
+          <!-- Contribution Ratio Bar -->
+          <div class="bg-parchment-50 rounded-2xl p-4 border border-parchment-300">
+            <div class="flex justify-between text-xs font-semibold mb-2">
+              <span class="text-slateink-700">Đóng góp AI (~35% – Nguyên liệu thô)</span>
+              <span class="text-ivy-800">Sáng tạo & Hiệu đính cá nhân (~65% – Pháp lý & Thẩm mỹ)</span>
+            </div>
+            <div class="w-full h-4 rounded-full bg-parchment-200 overflow-hidden flex border border-parchment-300">
+              <div class="h-full bg-slateink-700 text-[10px] text-parchment-50 font-bold flex items-center justify-center" style="width:35%">35% AI</div>
+              <div class="h-full bg-gradient-to-r from-ivy-700 to-ivy-600 text-[10px] text-parchment-50 font-bold flex items-center justify-center" style="width:65%">65% Cá nhân</div>
+            </div>
+          </div>
+
+          <!-- EMBEDDED VISUAL INFOGRAPHIC V3 (CUSTOM SVGs) -->
+          <div class="rounded-2xl overflow-hidden shadow-xl border-2 border-ivy-700/35 max-w-2xl mx-auto bg-parchment-50 print-avoid-break">
+            <div class="bg-gradient-to-br from-slateink-900 via-ivy-800 to-slateink-900 text-parchment-50 px-6 py-6 text-center border-b-2 border-brass-400">
+              <div class="inline-block px-3 py-1 rounded-full bg-brass-500/25 border border-brass-400 text-brass-300 text-[10px] font-mono font-bold uppercase tracking-widest mb-2">Cẩm nang Pháp lý Sinh viên • Phiên bản V3</div>
+              <h4 class="font-serif text-2xl sm:text-3xl font-bold leading-tight">5 "CẠM BẪY" PHÁP LÝ SINH VIÊN CẦN TRÁNH KHI KÝ HỢP ĐỒNG THUÊ TRỌ</h4>
+              <p class="text-xs text-parchment-300 mt-2">Đừng để mất oan tiền cọc chỉ vì bỏ qua 3 phút đọc kỹ trước khi đặt bút ký!</p>
+            </div>
+            <div class="p-5 space-y-3 bg-parchment-100">
+              <!-- Trap 1 -->
+              <div class="bg-parchment-50 p-4 rounded-xl border-l-4 border-brass-500 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-ivy-700 text-brass-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-slateink-900 text-sm">01. Bẫy "Cọc miệng" & điều kiện mất cọc mơ hồ</div>
+                  <p class="text-slateink-700 mt-0.5"><strong class="text-brick-700">Rủi ro:</strong> Đóng cọc không biên nhận hoặc ghi chung chung "hủy giữa chừng mất cọc".</p>
+                  <p class="text-slateink-800 mt-0.5"><strong class="text-ivy-700">Cách tránh:</strong> Ghi rõ số tiền, thời hạn và điều kiện hoàn/phạt cọc bằng văn bản (<strong>Điều 328 BLDS 2015</strong>).</p>
+                </div>
+              </div>
+              <!-- Trap 2 -->
+              <div class="bg-parchment-50 p-4 rounded-xl border-l-4 border-ivy-700 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-slateink-900 text-brass-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-slateink-900 text-sm">02. Bẫy giá điện nước & phụ phí ẩn</div>
+                  <p class="text-slateink-700 mt-0.5"><strong class="text-brick-700">Rủi ro:</strong> Bỏ trống đơn giá điện, nước, rác, wifi; cuối tháng bị thu cao bất hợp lý.</p>
+                  <p class="text-slateink-800 mt-0.5"><strong class="text-ivy-700">Cách tránh:</strong> Liệt kê cố định toàn bộ đơn giá vào phụ lục hợp đồng; đối chiếu định mức điện sinh hoạt Nhà nước.</p>
+                </div>
+              </div>
+              <!-- Trap 3 -->
+              <div class="bg-parchment-50 p-4 rounded-xl border-l-4 border-brass-500 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-ivy-700 text-brass-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-slateink-900 text-sm">03. Bẫy đền oan tài sản hư hại có sẵn</div>
+                  <p class="text-slateink-700 mt-0.5"><strong class="text-brick-700">Rủi ro:</strong> Trả phòng bị trừ cọc vì tường nứt, điều hòa rỉ nước hoặc hỏng khóa có sẵn từ trước.</p>
+                  <p class="text-slateink-800 mt-0.5"><strong class="text-ivy-700">Cách tránh:</strong> Lập Biên bản bàn giao hiện trạng, quay video/chụp ảnh rõ ngày giờ gửi Zalo xác nhận với chủ trọ.</p>
+                </div>
+              </div>
+              <!-- Trap 4 -->
+              <div class="bg-parchment-50 p-4 rounded-xl border-l-4 border-ivy-700 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-slateink-900 text-brass-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-slateink-900 text-sm">04. Bẫy báo trước quá gấp & tự gia hạn</div>
+                  <p class="text-slateink-700 mt-0.5"><strong class="text-brick-700">Rủi ro:</strong> Chủ nhà đòi phòng đột ngột hoặc ép báo trước 45–60 ngày không rõ phương thức.</p>
+                  <p class="text-slateink-800 mt-0.5"><strong class="text-ivy-700">Cách tránh:</strong> Thỏa thuận bình đẳng: cả hai bên báo trước tối thiểu 30 ngày bằng văn bản hoặc tin nhắn xác nhận.</p>
+                </div>
+              </div>
+              <!-- Trap 5 -->
+              <div class="bg-parchment-50 p-4 rounded-xl border-l-4 border-brass-500 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-ivy-700 text-brass-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-slateink-900 text-sm">05. Bẫy ký với người không có thẩm quyền</div>
+                  <p class="text-slateink-700 mt-0.5"><strong class="text-brick-700">Rủi ro:</strong> Ký với môi giới hoặc người thuê cũ sang nhượng lại không có sự đồng ý của chủ nhà.</p>
+                  <p class="text-slateink-800 mt-0.5"><strong class="text-ivy-700">Cách tránh:</strong> Đối chiếu CCCD người cho thuê với giấy tờ chứng minh quyền sở hữu hoặc giấy ủy quyền hợp pháp.</p>
+                </div>
+              </div>
+
+              <!-- 30s Checklist -->
+              <div class="bg-slateink-900 text-parchment-100 p-4 rounded-xl border border-brass-400/50 text-xs space-y-1.5">
+                <div class="font-mono font-bold text-brass-300 uppercase tracking-wider mb-1">✓ CHECKLIST 30 GIÂY TRƯỚC KHI ĐẶT BÚT KÝ</div>
+                <div>[✓] Lập 02 bản hợp đồng có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.</div>
+                <div>[✓] Ký nháy (ký tắt) vào góc dưới tất cả các trang, không chỉ trang cuối.</div>
+                <div>[✓] Chuyển khoản cọc ghi rõ nội dung: "Đặt cọc thuê phòng [Số] tại [Địa chỉ] từ ngày...".</div>
+                <div class="pt-2 mt-2 border-t border-white/15 text-[10px] text-parchment-300 italic">Biên soạn & thiết kế: Phạm Hữu Tiến (K70 LKD A) | Biểu tượng có sự hỗ trợ của AI tạo sinh (DALL-E 3 / Gemini & Canva AI).</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getBai6HTML() {
+      return `
+        <div class="space-y-5">
+          <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-brass-600">Bài 6 • Mục 6.4 – Sử dụng AI Có trách nhiệm & Liêm chính Học thuật</div>
+            <h3 class="font-serif font-bold text-slateink-900 text-2xl mt-0.5">Chính sách AI Đại học, Kiểm chứng Ảo giác & Bộ 06 Nguyên tắc Cá nhân</h3>
+          </div>
+
+          <!-- Policy Comparison Table -->
+          <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300 overflow-x-auto">
+            <h4 class="font-serif font-bold text-slateink-900 text-lg mb-3">🏛️ So sánh Chính sách AI: HLU – VNU – VinUni</h4>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slateink-900 text-parchment-50">
+                  <th class="py-2 px-3 rounded-tl-lg">Tiêu chí</th>
+                  <th class="py-2 px-3">ĐH Luật Hà Nội (HLU)</th>
+                  <th class="py-2 px-3">ĐH Quốc gia Hà Nội (VNU)</th>
+                  <th class="py-2 px-3 rounded-tr-lg">Trường ĐH VinUni</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-parchment-300"><td class="py-2 px-3 font-semibold">Định hướng</td><td class="py-2 px-3">Thận trọng, đề cao căn cứ pháp lý & liêm chính.</td><td class="py-2 px-3">Khuyến khích ứng dụng có kiểm soát, nâng cao năng lực số.</td><td class="py-2 px-3">Tiên phong tích hợp chuẩn quốc tế (4 mức độ).</td></tr>
+                <tr class="border-b border-parchment-300"><td class="py-2 px-3 font-semibold">Trích dẫn</td><td class="py-2 px-3">Bắt buộc kê khai công cụ & mục đích sử dụng.</td><td class="py-2 px-3">Khuyến nghị APA 7 / IEEE & lưu nhật ký prompt.</td><td class="py-2 px-3">Khai báo chi tiết tỷ lệ và vai trò của AI.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold">Giám sát</td><td class="py-2 px-3">Turnitin (trùng lặp & AI detection) + Phản biện.</td><td class="py-2 px-3">Hệ thống kiểm tra đạo văn nội bộ & quy chế.</td><td class="py-2 px-3">Turnitin AI Detection + đánh giá vấn đáp.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Hallucination Audit & APA 7 -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="bg-parchment-50 rounded-2xl p-5 border border-brass-400/50 space-y-2">
+              <h4 class="font-serif font-bold text-slateink-900 text-lg">🔍 Nhật ký Bắt lỗi "Ảo giác AI" (12/12/2026)</h4>
+              <p class="text-slateink-700"><strong>Thực nghiệm (Google Gemini):</strong> Xây dựng dàn ý tính vô hiệu giao dịch dùng USDT làm trung gian đổi ngoại tệ (Điều 105, 123, 124, 131 BLDS 2015).</p>
+              <p class="text-brick-700"><strong>Lỗi phát hiện:</strong> AI khẳng định sai <em>"Luật Công nghiệp Công nghệ số đã có hiệu lực từ năm 2024"</em> và nêu chung chung bản án sơ thẩm TP.HCM không số hiệu.</p>
+              <p class="text-ivy-700 font-semibold">→ Thẩm định 3 bước: Tra cứu Cổng TT Quốc hội & Trang công bố bản án TAND tối cao để hiệu đính 100%.</p>
+            </div>
+            <div class="bg-slateink-900 text-parchment-100 rounded-2xl p-5 border border-brass-400/40 space-y-2">
+              <h4 class="font-serif font-bold text-brass-300 text-lg">📌 Trích dẫn APA 7 & Tuyên bố Minh bạch</h4>
+              <p class="font-mono text-[11px] bg-white/10 p-2.5 rounded-lg">Google. (2026). Gemini (Phiên bản tháng 12/2026) [Mô hình ngôn ngữ lớn]. https://gemini.google.com/</p>
+              <p class="italic text-parchment-300 leading-relaxed">"Tác giả đã sử dụng Google Gemini (12/12/2026) để gợi ý khung dàn ý 4 hướng tiếp cận lý thuyết. Toàn bộ căn cứ pháp lý, án lệ, lập luận phản biện và văn bản hoàn chỉnh đều do tác giả tự tra cứu, kiểm chứng và biên soạn độc lập."</p>
+            </div>
+          </div>
+
+          <!-- EMBEDDED INFOGRAPHIC: 6 RESPONSIBLE AI PRINCIPLES -->
+          <div class="rounded-2xl overflow-hidden shadow-xl border border-brass-400/50 bg-parchment-50 print-avoid-break">
+            <div class="bg-gradient-to-r from-slateink-900 via-ivy-800 to-slateink-900 text-parchment-50 px-6 py-5 text-center border-b border-brass-400/50">
+              <h4 class="font-serif text-xl sm:text-2xl font-bold">SỬ DỤNG AI CÓ TRÁCH NHIỆM TRONG HỌC THUẬT</h4>
+              <p class="text-xs text-brass-300 mt-1">Bộ 06 Nguyên tắc Cá nhân cho Sinh viên Luật & Nghiên cứu Khoa học</p>
+            </div>
+            <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-parchment-100 border border-parchment-300"><div class="font-mono font-bold text-ivy-700 mb-1">01 • HUMAN-IN-THE-LOOP</div><p class="text-slateink-700">AI chỉ hỗ trợ gợi mở & rà soát hình thức; 100% luận điểm chính do con người xây dựng.</p></div>
+              <div class="p-3.5 rounded-xl bg-parchment-100 border border-parchment-300"><div class="font-mono font-bold text-ivy-700 mb-1">02 • KIỂM CHỨNG 100%</div><p class="text-slateink-700">Đối chiếu mọi điều luật, án lệ với văn bản gốc. Ngăn chặn tuyệt đối ảo giác dữ liệu.</p></div>
+              <div class="p-3.5 rounded-xl bg-parchment-100 border border-parchment-300"><div class="font-mono font-bold text-ivy-700 mb-1">03 • MINH BẠCH & APA 7</div><p class="text-slateink-700">Lưu nhật ký Prompt và công khai công cụ AI, phiên bản, phạm vi hỗ trợ.</p></div>
+              <div class="p-3.5 rounded-xl bg-parchment-100 border border-parchment-300"><div class="font-mono font-bold text-ivy-700 mb-1">04 • BẢO VỆ SHTT</div><p class="text-slateink-700">Không đưa tài liệu nội bộ, giáo trình bản quyền hay dữ liệu nhạy cảm lên AI công cộng.</p></div>
+              <div class="p-3.5 rounded-xl bg-parchment-100 border border-parchment-300"><div class="font-mono font-bold text-ivy-700 mb-1">05 • PHẢN BIỆN NGƯỢC</div><p class="text-slateink-700">Yêu cầu AI phản bác chính lập luận vừa nêu để chống thiên kiến & Cognitive Offloading.</p></div>
+              <div class="p-3.5 rounded-xl bg-parchment-100 border border-parchment-300"><div class="font-mono font-bold text-ivy-700 mb-1">06 • TUÂN THỦ QUY CHẾ</div><p class="text-slateink-700">Kiểm tra giới hạn của từng giảng viên; tuyệt đối không dùng AI trong bài thi cá nhân.</p></div>
+            </div>
+            <div class="px-5 pb-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-ivy-50 border border-ivy-600/30">
+                <div class="font-bold text-ivy-800 mb-1">✓ NÊN LÀM (Hỗ trợ hợp lý)</div>
+                <ul class="text-slateink-800 space-y-1 list-disc pl-4"><li>Lập dàn ý & gợi mở góc nhìn phản biện</li><li>Rà soát ngữ pháp, diễn đạt học thuật</li><li>Giải thích thuật ngữ khó & lưu nhật ký Prompt</li></ul>
+              </div>
+              <div class="p-3.5 rounded-xl bg-brick-700/10 border border-brick-700/30">
+                <div class="font-bold text-brick-700 mb-1">✕ TRÁNH LÀM (Gian lận học thuật)</div>
+                <ul class="text-slateink-800 space-y-1 list-disc pl-4"><li>Sao chép nguyên văn bài viết do AI tạo để nộp</li><li>Tin tưởng tuyệt đối vào điều luật AI nêu</li><li>Che giấu việc sử dụng AI hoặc dùng làm bài thi</li></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getZapierHTML() {
+      return `
+        <div class="space-y-5">
+          <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-brass-600">Dự án Mở rộng • Bài 7D – Tự động hóa Quy trình No-code với Zapier</div>
+            <h3 class="font-serif font-bold text-slateink-900 text-2xl mt-0.5">Tự động hóa Gửi Email Chào mừng Thành viên Mới Câu lạc bộ Sinh viên</h3>
+            <p class="text-xs sm:text-sm text-slateink-700 mt-1">Thiết lập quy trình Trigger–Action kết nối Google Forms và Gmail qua 6 bước trên Zapier, giúp Ban Chủ nhiệm CLB tiết kiệm nhân lực, phản hồi tức thì và loại bỏ 100% sai sót thủ công.</p>
+          </div>
+
+          <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300">
+            <h4 class="font-serif font-bold text-slateink-900 text-lg mb-4 text-center">⚡ Sơ đồ Luồng Tự động hóa (Trigger – Action)</h4>
+            <div class="flex flex-col md:flex-row items-center justify-center gap-3 text-xs">
+              <div class="w-full md:w-60 p-4 rounded-xl bg-parchment-100 border border-brass-400/50 text-center">
+                <div class="text-2xl mb-1">📋</div>
+                <div class="font-bold text-slateink-900">TRIGGER: Google Forms</div>
+                <div class="text-slateink-700 mt-0.5">New Form Response (Đơn đăng ký CLB mới)</div>
+              </div>
+              <div class="text-brass-600 font-bold text-xl">➔</div>
+              <div class="w-full md:w-52 p-4 rounded-xl bg-ivy-50 border border-ivy-600/40 text-center">
+                <div class="text-2xl mb-1">⚙️</div>
+                <div class="font-bold text-ivy-800">Zapier Engine</div>
+                <div class="text-slateink-700 mt-0.5">Ánh xạ [Họ tên], [Email], [Ban chuyên môn]</div>
+              </div>
+              <div class="text-brass-600 font-bold text-xl">➔</div>
+              <div class="w-full md:w-60 p-4 rounded-xl bg-parchment-100 border border-brass-400/50 text-center">
+                <div class="text-2xl mb-1">✉️</div>
+                <div class="font-bold text-slateink-900">ACTION: Gmail</div>
+                <div class="text-slateink-700 mt-0.5">Send Email (Thư chào mừng cá nhân hóa)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-parchment-50 rounded-2xl p-5 border border-parchment-300 overflow-x-auto">
+            <h4 class="font-serif font-bold text-slateink-900 text-lg mb-3">💡 3 Ý tưởng Tự động hóa Mở rộng cho CLB</h4>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slateink-900 text-parchment-50">
+                  <th class="py-2 px-3 rounded-tl-lg">Ý tưởng</th>
+                  <th class="py-2 px-3">Trigger</th>
+                  <th class="py-2 px-3">Action</th>
+                  <th class="py-2 px-3 rounded-tr-lg">Giá trị cốt lõi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-parchment-300"><td class="py-2 px-3 font-semibold">1. Quản lý đăng ký & nhắc lịch sự kiện</td><td class="py-2 px-3">Google Forms (New Response)</td><td class="py-2 px-3">Google Calendar (Add Attendee)</td><td class="py-2 px-3">Giảm tỷ lệ quên lịch (no-show).</td></tr>
+                <tr class="border-b border-parchment-300"><td class="py-2 px-3 font-semibold">2. Nhắc lịch họp nội bộ định kỳ</td><td class="py-2 px-3">Google Calendar (-24h)</td><td class="py-2 px-3">Discord / Slack (Message)</td><td class="py-2 px-3">Duy trì kỷ luật, giảm nhắc thủ công.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold">3. Cảnh báo phản hồi đánh giá thấp</td><td class="py-2 px-3">Forms + Filter (Điểm ≤ 3/5)</td><td class="py-2 px-3">Gmail (Cảnh báo Ban Chủ nhiệm)</td><td class="py-2 px-3">Xử lý kịp thời vấn đề sau sự kiện.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function getProjectsWrapperHTML() {
+      const tabs = [
+        { id: 'bai1', label: 'Bài 1: Tệp & Thư mục' },
+        { id: 'bai2', label: 'Bài 2: Tìm kiếm Học thuật' },
+        { id: 'bai3', label: 'Bài 3: Prompt Engineering' },
+        { id: 'bai4', label: 'Bài 4: Hợp tác Nhóm' },
+        { id: 'bai5', label: 'Bài 5: Sáng tạo AI' },
+        { id: 'bai6', label: 'Bài 6: AI Có trách nhiệm' },
+        { id: 'zapier', label: 'Mở rộng: Zapier' }
+      ];
+      let content = '';
+      if (currentProjectTab === 'bai1') content = getBai1HTML(false);
+      else if (currentProjectTab === 'bai2') content = getBai2HTML(false);
+      else if (currentProjectTab === 'bai3') content = getBai3HTML(false);
+      else if (currentProjectTab === 'bai4') content = getBai4HTML();
+      else if (currentProjectTab === 'bai5') content = getBai5HTML();
+      else if (currentProjectTab === 'bai6') content = getBai6HTML();
+      else if (currentProjectTab === 'zapier') content = getZapierHTML();
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap gap-1.5 pb-3 border-b border-parchment-300">
+            ${tabs.map(t => `
+              <button onclick="openSection('projects', '${t.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold transition ${currentProjectTab===t.id ? 'bg-ivy-700 text-parchment-50 border border-brass-400/50 shadow-sm' : 'bg-parchment-50 text-slateink-800 border border-parchment-300 hover:bg-parchment-200'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+          ${content}
+        </div>
+      `;
+    }
+
+    function getReflectionAndRubricHTML(isPrint = false) {
+      const rubricItems = [
+        { stt: 1, name: "Thiết kế & cấu trúc Portfolio", max: "3đ", desc: "Không gian 3D Harvard Yard (5 công trình, Procedural Textures, 3 chế độ ánh sáng), bảng màu Ivy League, 2 Infographic & xuất PDF chuẩn.", action: "closeModal(); resetOverview();" },
+        { stt: 2, name: "Nhiệm vụ 1: Quản lý tệp & thư mục", max: "1đ", desc: "Mô phỏng macOS Finder tương tác, cấu trúc 3 tầng khoa học & quy tắc đặt tên chuẩn hóa.", action: "openSection('projects', 'bai1')" },
+        { stt: 3, name: "Nhiệm vụ 2: Tìm kiếm & đánh giá", max: "1đ", desc: "5 chuỗi truy vấn (>4 toán tử nâng cao), bảng lọc tương tác 10 nguồn Luật Kinh tế theo 4 tiêu chí.", action: "openSection('projects', 'bai2')" },
+        { stt: 4, name: "Nhiệm vụ 3: Viết Prompt hiệu quả", max: "1đ", desc: "So sánh 3 tác vụ × 3 cấp độ trên GPT-4o, phân tích 4 cơ chế LLM & Khung C.A.R.E.", action: "openSection('projects', 'bai3')" },
+        { stt: 5, name: "Nhiệm vụ 4: Hợp tác trực tuyến", max: "1đ", desc: "Hệ sinh thái Trello (Butler) – Docs – Drive – Discord (Webhook) cho nhóm NCKH 9 người + Zapier.", action: "openSection('projects', 'bai4')" },
+        { stt: 6, name: "Nhiệm vụ 5: Sáng tạo nội dung AI", max: "1đ", desc: "Trưng bày trực quan Infographic V3 thuê trọ (custom SVG), tỷ trọng 35% AI – 65% Cá nhân.", action: "openSection('projects', 'bai5')" },
+        { stt: 7, name: "Nhiệm vụ 6: AI có trách nhiệm", max: "1đ", desc: "So sánh chính sách HLU–VNU–VinUni, bắt lỗi ảo giác Gemini, APA 7 & Infographic 6 nguyên tắc.", action: "openSection('projects', 'bai6')" },
+        { stt: 8, name: "Tổng kết & đánh giá bản thân", max: "1đ", desc: "Phân tích sâu sắc sự trưởng thành, thách thức & kế hoạch ứng dụng vào học bổng, Pháp chế, Cao học.", action: "openSection('reflection')" }
+      ];
+
+      return `
+        <div class="space-y-6">
+          <!-- Reflection Hero -->
+          <div class="bg-gradient-to-r from-slateink-900 via-ivy-800 to-slateink-900 text-parchment-50 rounded-2xl p-6 border border-brass-400/50 shadow-md">
+            <div class="font-mono text-[10px] uppercase tracking-widest text-brass-300 mb-1">Trang Tổng kết & Đánh giá Bản thân</div>
+            <h3 class="font-serif text-2xl sm:text-3xl font-bold">Hành trình Trưởng thành của Sinh viên Luật Kinh doanh trong Kỷ nguyên Số</h3>
+            <p class="text-xs sm:text-sm text-parchment-200 mt-2 leading-relaxed">
+              Việc tích hợp 6 bài tập rời rạc và dự án tự động hóa Zapier thành một khuôn viên Portfolio 3D mang cảm hứng học thuật Harvard không chỉ là bài tập kết thúc học phần, mà là bước ngoặt giúp tôi chuyển hóa từ người sử dụng công nghệ thụ động thành người làm chủ hệ sinh thái số với bản lĩnh liêm chính học thuật vững vàng.
+            </p>
+          </div>
+
+          <!-- 4 Core Competencies -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
+            <div class="bg-parchment-50 p-4 rounded-2xl border border-parchment-300">
+              <div class="font-bold text-ivy-800 text-sm mb-1">1. Bản lĩnh Đạo đức AI & Thẩm định Pháp lý</div>
+              <p class="text-slateink-700 leading-relaxed">Khoảnh khắc tự phát hiện lỗi ảo giác của Gemini về hiệu lực Luật Công nghiệp Công nghệ số (Bài 6) và tự đối chiếu Điều 328 BLDS 2015 cho Infographic thuê trọ (Bài 5) đã khắc sâu bài học: AI chỉ là đòn bẩy, tư duy pháp lý độc lập mới là giá trị cốt lõi.</p>
+            </div>
+            <div class="bg-parchment-50 p-4 rounded-2xl border border-parchment-300">
+              <div class="font-bold text-ivy-800 text-sm mb-1">2. Làm chủ Tổ chức Tri thức & Tra cứu Nguồn luật</div>
+              <p class="text-slateink-700 leading-relaxed">Kết hợp cấu trúc thư mục 3 tầng (Bài 1) với hơn 4 toán tử tìm kiếm học thuật (Bài 2) giúp tôi rút ngắn đáng kể thời gian thu thập án lệ và bài báo khoa học chất lượng cao.</p>
+            </div>
+            <div class="bg-parchment-50 p-4 rounded-2xl border border-parchment-300">
+              <div class="font-bold text-ivy-800 text-sm mb-1">3. Prompt Engineering & Điều phối Nhóm NCKH</div>
+              <p class="text-slateink-700 leading-relaxed">Áp dụng Khung C.A.R.E, Chain-of-Thought (Bài 3) cùng hệ sinh thái Trello – Docs – Drive – Discord Webhook (Bài 4) và Zapier giúp loại bỏ xung đột dữ liệu và tối ưu hóa năng suất nhóm 9 thành viên.</p>
+            </div>
+            <div class="bg-parchment-50 p-4 rounded-2xl border border-parchment-300">
+              <div class="font-bold text-ivy-800 text-sm mb-1">4. Kế hoạch Ứng dụng Tương lai</div>
+              <p class="text-slateink-700 leading-relaxed">Áp dụng trực tiếp vào mục tiêu chinh phục <strong>học bổng xuất sắc</strong>, rà soát hợp đồng khi thực tập <strong>Pháp chế doanh nghiệp</strong>, nghiên cứu bậc <strong>Cao học Luật</strong> và xây dựng nền tảng vận hành cho dự định <strong>kinh doanh riêng</strong>.</p>
+            </div>
+          </div>
+
+          <!-- Rubric Level 4 Table -->
+          <div class="bg-parchment-50 rounded-2xl p-5 border border-brass-400/50 shadow-sm overflow-x-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 class="font-serif font-bold text-slateink-900 text-xl">🏆 Bảng Đối chiếu 8 Tiêu chí Rubric (Mục tiêu Mức 4: 10/10 điểm)</h4>
+                <p class="text-xs text-slateink-700">Bảng kiểm nhanh giúp Giảng viên đối chiếu trực tiếp từng minh chứng trên Portfolio.</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-ivy-700 text-brass-300 border border-brass-400/50 text-xs font-mono font-bold">MỨC 4 • XUẤT SẮC</span>
+            </div>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slateink-900 text-parchment-50">
+                  <th class="py-2.5 px-3 text-center rounded-tl-lg">STT</th>
+                  <th class="py-2.5 px-3">Tiêu chí Rubric</th>
+                  <th class="py-2.5 px-3 text-center">Điểm</th>
+                  <th class="py-2.5 px-3">Minh chứng đáp ứng Mức 4</th>
+                  ${!isPrint ? '<th class="py-2.5 px-3 text-center rounded-tr-lg">Xem</th>' : ''}
+                </tr>
+              </thead>
+              <tbody>
+                ${rubricItems.map(it => `
+                  <tr class="border-b border-parchment-300 hover:bg-parchment-200/50">
+                    <td class="py-2.5 px-3 font-mono font-bold text-center text-ivy-700">${it.stt}</td>
+                    <td class="py-2.5 px-3 font-bold text-slateink-900">${it.name}</td>
+                    <td class="py-2.5 px-3 text-center font-mono font-bold text-ivy-700">${it.max}</td>
+                    <td class="py-2.5 px-3 text-slateink-700">${it.desc}</td>
+                    ${!isPrint ? `<td class="py-2.5 px-3 text-center"><button onclick="${it.action}" class="px-2.5 py-1 rounded-lg bg-ivy-700 hover:bg-ivy-800 text-parchment-50 font-semibold text-[11px] whitespace-nowrap">Mở →</button></td>` : ''}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // D. UI INTERACTIONS (MODAL, FILTERS, PRINT DOSSIER)
+    // =========================================================
+    function openSection(section, subTab = null) {
+      if (subTab) currentProjectTab = subTab;
+      const modal = document.getElementById('content-modal');
+      const body = document.getElementById('modal-body');
+      const title = document.getElementById('modal-title');
+      const subtitle = document.getElementById('modal-subtitle');
+      const icon = document.getElementById('modal-icon');
+
+      if (section === 'intro') {
+        icon.textContent = '🏛️';
+        subtitle.textContent = 'Johnston Gate • Hồ sơ Cá nhân & Định hướng';
+        title.textContent = 'Giới thiệu – Phạm Hữu Tiến (K70 LKD A)';
+        body.innerHTML = getIntroHTML();
+      } else if (section === 'projects') {
+        icon.textContent = '📚';
+        subtitle.textContent = 'Harvard Yard • 6 Bài tập Cốt lõi & Dự án Zapier';
+        title.textContent = 'Hệ thống Dự án & Minh chứng Thực hành';
+        body.innerHTML = getProjectsWrapperHTML();
+      } else if (section === 'reflection') {
+        icon.textContent = '⛪';
+        subtitle.textContent = 'Memorial Church • Phản ánh & Đối chiếu Rubric';
+        title.textContent = 'Trang Tổng kết & Bảng Rubric Mức 4';
+        body.innerHTML = getReflectionAndRubricHTML(false);
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      body.scrollTop = 0;
+
+      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('bg-ivy-700', 'text-brass-300'));
+      const activeNav = document.getElementById('nav-' + section);
+      if (activeNav) activeNav.classList.add('bg-ivy-700', 'text-brass-300');
+
+      document.querySelectorAll('.modal-quick-btn').forEach(b => {
+        b.classList.toggle('bg-brass-500/30', b.dataset.sec === section);
+        b.classList.toggle('text-brass-300', b.dataset.sec === section);
+      });
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('content-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setFinderFolder(folder) {
+      finderFolder = folder;
+      document.getElementById('modal-body').innerHTML = getProjectsWrapperHTML();
+    }
+
+    function setBai2Filter(cat) {
+      currentBai2Filter = cat;
+      document.getElementById('modal-body').innerHTML = getProjectsWrapperHTML();
+    }
+
+    function setBai3Task(idx) {
+      currentBai3Task = idx;
+      document.getElementById('modal-body').innerHTML = getProjectsWrapperHTML();
+    }
+
+    function hideFloatingCard() {
+      document.getElementById('floating-card').classList.add('hidden');
+    }
+
+    function openCurrentBuildingContent() {
+      const b = BUILDINGS[currentBuildingIdx];
+      openSection(b.section, b.subTab);
+    }
+
+    function nextBuilding() {
+      focusBuilding((currentBuildingIdx + 1) % BUILDINGS.length, false);
+    }
+
+    function openPrintMode() {
+      const container = document.getElementById('print-content');
+      container.innerHTML = `
+        <div class="border-4 border-double border-slateink-900 rounded-2xl p-8 text-center space-y-4 mb-8 bg-parchment-50">
+          <div class="font-mono text-xs font-bold uppercase tracking-widest text-ivy-700">Đại học Quốc gia Hà Nội • Trường Đại học Luật (VNU-UL)</div>
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-slateink-900 border-2 border-brass-400 text-brass-300 flex items-center justify-center text-3xl">⚖️</div>
+          <h1 class="font-serif text-4xl font-bold text-slateink-900">HỒ SƠ PORTFOLIO KỸ THUẬT SỐ</h1>
+          <p class="text-sm font-semibold text-ivy-700">Học phần: Nhập môn Công nghệ số và Ứng dụng Trí tuệ nhân tạo</p>
+          <div class="max-w-md mx-auto bg-white border border-parchment-300 rounded-xl p-4 text-left text-xs space-y-1.5 mt-4">
+            <div><strong>Sinh viên thực hiện:</strong> Phạm Hữu Tiến</div>
+            <div><strong>Mã số sinh viên:</strong> 25063333</div>
+            <div><strong>Lớp / Ngành học:</strong> K70 LKD A – Luật Kinh doanh</div>
+            <div><strong>Email liên hệ:</strong> phamhuutienhn@gmail.com</div>
+            <div><strong>Năm học:</strong> 2026 – 2027</div>
+          </div>
+        </div>
+
+        <h2 class="font-serif text-2xl font-bold text-slateink-900 border-b-2 border-brass-500 pb-2 mb-4">PHẦN I. GIỚI THIỆU BẢN THÂN & ĐỊNH HƯỚNG</h2>
+        ${getIntroHTML()}
+
+        <div class="print-break-before pt-4">
+          <h2 class="font-serif text-2xl font-bold text-slateink-900 border-b-2 border-brass-500 pb-2 mb-4">PHẦN II. HỆ THỐNG HÓA 6 BÀI TẬP & DỰ ÁN ZAPIER</h2>
+          <div class="space-y-8">
+            ${getBai1HTML(true)}
+            <div class="print-break-before pt-2">${getBai2HTML(true)}</div>
+            <div class="print-break-before pt-2">${getBai3HTML(true)}</div>
+            <div class="print-break-before pt-2">${getBai4HTML()}</div>
+            <div class="print-break-before pt-2">${getBai5HTML()}</div>
+            <div class="print-break-before pt-2">${getBai6HTML()}</div>
+            <div class="print-break-before pt-2">${getZapierHTML()}</div>
+          </div>
+        </div>
+
+        <div class="print-break-before pt-4">
+          <h2 class="font-serif text-2xl font-bold text-slateink-900 border-b-2 border-brass-500 pb-2 mb-4">PHẦN III. TỔNG KẾT & BẢNG ĐỐI CHIẾU RUBRIC MỨC 4</h2>
+          ${getReflectionAndRubricHTML(true)}
+        </div>
+      `;
+      document.getElementById('print-dossier').classList.add('active');
+    }
+
+    function closePrintMode() {
+      document.getElementById('print-dossier').classList.remove('active');
+    }
+
+    // =========================================================
+    // E. PROCEDURAL TEXTURES GENERATOR (CANVAS 2D -> THREE.JS)
+    // =========================================================
+    function makeBrickTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#B8B0A4'; // light gray lime mortar
+      ctx.fillRect(0, 0, 512, 512);
+      const colors = ['#6E473B', '#7C5143', '#5E3D33', '#84594A', '#674238'];
+      const bw = 48, bh = 22, gap = 3;
+      for (let row = 0; row < 26; row++) {
+        const y = row * (bh + gap);
+        const offset = (row % 2) * (bw / 2);
+        for (let col = -1; col < 13; col++) {
+          const x = col * (bw + gap) + offset;
+          ctx.fillStyle = colors[(row * 7 + col * 13 + 100) % colors.length];
+          ctx.fillRect(x, y, bw, bh);
+          ctx.fillStyle = 'rgba(0,0,0,0.08)';
+          ctx.fillRect(x, y + bh - 3, bw, 3);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 2);
+      return tex;
+    }
+
+    function makeLimestoneTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#E5DEC9';
+      ctx.fillRect(0, 0, 512, 512);
+      const shades = ['#EAE3D2', '#DDD5C0', '#E3DCC9', '#D6CEB8'];
+      const bw = 124, bh = 60, gap = 4;
+      for (let r = 0; r < 9; r++) {
+        const off = (r % 2) * 62;
+        for (let col = -1; col < 6; col++) {
+          ctx.fillStyle = shades[(r * 3 + col + 10) % shades.length];
+          ctx.fillRect(col * (bw + gap) + off, r * (bh + gap), bw, bh);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    function makeSlateRoofTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#2A3138';
+      ctx.fillRect(0, 0, 256, 256);
+      const tones = ['#343C44', '#3D4750', '#2E363E', '#434E57'];
+      for (let r = 0; r < 16; r++) {
+        for (let col = 0; col < 10; col++) {
+          ctx.fillStyle = tones[(r * 5 + col * 3) % tones.length];
+          ctx.fillRect(col * 26 + (r % 2) * 13 - 6, r * 16, 24, 14);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 3);
+      return tex;
+    }
+
+    function makeWindowTexture(isNight) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 384;
+      const ctx = c.getContext('2d');
+      // Outer limestone/wood frame
+      ctx.fillStyle = '#F2EDE2';
+      ctx.fillRect(0, 0, 256, 384);
+      // Glass pane
+      const grad = ctx.createLinearGradient(0, 0, 0, 384);
+      if (isNight) {
+        grad.addColorStop(0, '#FDE68A');
+        grad.addColorStop(0.5, '#F59E0B');
+        grad.addColorStop(1, '#B45309');
+      } else {
+        grad.addColorStop(0, '#5A7B96');
+        grad.addColorStop(0.5, '#334E68');
+        grad.addColorStop(1, '#1E2D3D');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(18, 18, 220, 348);
+      // 6x6 Georgian mullions
+      ctx.fillStyle = '#EFEAE0';
+      for (let i = 1; i < 4; i++) ctx.fillRect(18 + i * 55 - 3, 18, 6, 348);
+      for (let j = 1; j < 6; j++) ctx.fillRect(18, 18 + j * 58 - 3, 220, 6);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#4B6B46';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 3500; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(92, 128, 79, 0.35)' : 'rgba(54, 82, 51, 0.35)';
+        ctx.fillRect(x, y, 6 + Math.random() * 10, 6 + Math.random() * 10);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(10, 10);
+      return tex;
+    }
+
+    function makeCobblePathTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ACA496';
+      ctx.fillRect(0, 0, 256, 256);
+      const tones = ['#9B8575', '#B9AE9E', '#8E786A', '#C5BCB0'];
+      for (let r = 0; r < 16; r++) {
+        for (let col = 0; col < 8; col++) {
+          ctx.fillStyle = tones[(r * 3 + col * 5) % tones.length];
+          ctx.fillRect(col * 32 + (r % 2) * 16 - 8, r * 16, 29, 13);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 18);
+      return tex;
+    }
+
+    // =========================================================
+    // F. THREE.JS 3D HARVARD YARD & HARVARD LAW QUAD ENGINE
+    // =========================================================
+    let scene, camera, renderer;
+    let hemiLight, sunLight, ambientLight;
+    let lampLights = [];
+    let windowMats = [];
+    let dayWinTex, nightWinTex;
+    let leafParticles;
+
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let isLerpingCamera = false;
+    let camTargetPos = new THREE.Vector3(0, 14, 42);
+    let camLookAtTarget = new THREE.Vector3(0, 3, 0);
+    let currentLookAt = new THREE.Vector3(0, 3, 0);
+
+    let orbitTheta = 0.12;
+    let orbitPhi = 1.18;
+    let orbitRadius = 46;
+
+    function init3DHarvard() {
+      const container = document.getElementById('canvas-container');
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xCFE0EE);
+        scene.fog = new THREE.FogExp2(0xCFE0EE, 0.0075);
+
+        camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 350);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Lighting
+        hemiLight = new THREE.HemisphereLight(0xFFFDF5, 0x4A5A48, 0.78);
+        scene.add(hemiLight);
+
+        ambientLight = new THREE.AmbientLight(0xFFF8E7, 0.25);
+        scene.add(ambientLight);
+
+        sunLight = new THREE.DirectionalLight(0xFFF6E0, 1.25);
+        sunLight.position.set(34, 46, 30);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        const d = 48;
+        sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.camera.near = 5; sunLight.shadow.camera.far = 140;
+        scene.add(sunLight);
+
+        // Procedural Textures & Materials
+        const brickTex = makeBrickTexture();
+        const limeTex = makeLimestoneTexture();
+        const slateTex = makeSlateRoofTexture();
+        const grassTex = makeGrassTexture();
+        const cobbleTex = makeCobblePathTexture();
+        dayWinTex = makeWindowTexture(false);
+        nightWinTex = makeWindowTexture(true);
+
+        const matBrick = new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.85, metalness: 0.04 });
+        const matLime = new THREE.MeshStandardMaterial({ map: limeTex, roughness: 0.65, metalness: 0.05 });
+        const matSlate = new THREE.MeshStandardMaterial({ map: slateTex, roughness: 0.7, metalness: 0.12 });
+        const matVerdigris = new THREE.MeshStandardMaterial({ color: 0x5B7B6F, roughness: 0.55, metalness: 0.35 });
+        const matIron = new THREE.MeshStandardMaterial({ color: 0x1E252B, roughness: 0.45, metalness: 0.75 });
+        const matBronze = new THREE.MeshStandardMaterial({ color: 0x6B5434, roughness: 0.38, metalness: 0.78 });
+        const matWhiteWood = new THREE.MeshStandardMaterial({ color: 0xF5F1E6, roughness: 0.5 });
+        const matIvy = new THREE.MeshStandardMaterial({ color: 0x264A32, roughness: 0.9 });
+        const matWindow = new THREE.MeshStandardMaterial({ map: dayWinTex, roughness: 0.18, metalness: 0.25 });
+        windowMats.push(matWindow);
+
+        // 1. HARVARD YARD LAWN & CRISSCROSSING COBBLE PATHS
+        const lawn = new THREE.Mesh(new THREE.CylinderGeometry(72, 72, 1, 64), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 }));
+        lawn.position.y = -0.5;
+        lawn.receiveShadow = true;
+        scene.add(lawn);
+
+        const pathMat = new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 0.88 });
+        const pathNS = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 52), pathMat);
+        pathNS.position.set(0, 0.05, 0);
+        pathNS.receiveShadow = true;
+        scene.add(pathNS);
+
+        const pathEW = new THREE.Mesh(new THREE.BoxGeometry(52, 0.12, 4.2), pathMat);
+        pathEW.position.set(0, 0.05, 0);
+        pathEW.receiveShadow = true;
+        scene.add(pathEW);
+
+        // Diagonal Harvard Yard paths
+        [-1, 1].forEach(dir => {
+          const diag = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 44), pathMat);
+          diag.rotation.y = dir * Math.PI / 4;
+          diag.position.set(0, 0.04, 0);
+          diag.receiveShadow = true;
+          scene.add(diag);
+        });
+
+        // Central Stone Plaza & Bronze Scholar Monument
+        const plaza = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 0.18, 36), matLime);
+        plaza.position.set(0, 0.09, 4);
+        plaza.receiveShadow = true;
+        scene.add(plaza);
+
+        const ped1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.2, 3.2), matLime);
+        ped1.position.set(0, 0.7, 4); ped1.castShadow = true; scene.add(ped1);
+        const ped2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 2.2), matLime);
+        ped2.position.set(0, 2.2, 4); ped2.castShadow = true; scene.add(ped2);
+        const statueBody = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 2.1, 12), matBronze);
+        statueBody.position.set(0, 4.2, 4); statueBody.castShadow = true; scene.add(statueBody);
+        const statueHead = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 12), matBronze);
+        statueHead.position.set(0, 5.55, 4); statueHead.castShadow = true; scene.add(statueHead);
+
+        // 2. LANDMARK 1: JOHNSTON GATE (z: 22)
+        const gate = new THREE.Group();
+        gate.position.set(0, 0, 22);
+        [-5.2, -2.5, 2.5, 5.2].forEach((gx, i) => {
+          const h = (i === 1 || i === 2) ? 6.2 : 4.6;
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, h, 1.4), matBrick);
+          pillar.position.set(gx, h / 2, 0); pillar.castShadow = true; gate.add(pillar);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.45, 1.7), matLime);
+          cap.position.set(gx, h + 0.2, 0); gate.add(cap);
+          const finial = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), matLime);
+          finial.position.set(gx, h + 0.65, 0); gate.add(finial);
+        });
+        // Wrought-iron arch & bars
+        const ironArch = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.14, 8, 24, Math.PI), matIron);
+        ironArch.position.set(0, 5.6, 0); gate.add(ironArch);
+        const ironBar = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.2, 0.2), matIron);
+        ironBar.position.set(0, 3.8, 0); gate.add(ironBar);
+        scene.add(gate);
+
+        // 3. LANDMARK 2: WIDENER LIBRARY (Beaux-Arts, z: -22)
+        const widener = new THREE.Group();
+        widener.position.set(0, 0, -22);
+        const wBase = new THREE.Mesh(new THREE.BoxGeometry(24, 9.5, 13), matBrick);
+        wBase.position.y = 4.75; wBase.castShadow = true; wBase.receiveShadow = true; widener.add(wBase);
+        const wFacade = new THREE.Mesh(new THREE.BoxGeometry(18, 9.2, 1.2), matLime);
+        wFacade.position.set(0, 4.6, 6.6); widener.add(wFacade);
+        // Grand Granite Steps
+        for (let s = 0; s < 5; s++) {
+          const step = new THREE.Mesh(new THREE.BoxGeometry(15.5 - s * 0.4, 0.42, 4.2 - s * 0.65), matLime);
+          step.position.set(0, 0.21 + s * 0.42, 8.2 - s * 0.3);
+          step.receiveShadow = true; widener.add(step);
+        }
+        // 8 Corinthian Columns
+        for (let c = -3.5; c <= 3.5; c += 1) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 7.2, 14), matLime);
+          col.position.set(c * 1.9, 5.4, 7.8); col.castShadow = true; widener.add(col);
+        }
+        // Pediment & Verdigris Copper Roof
+        const entab = new THREE.Mesh(new THREE.BoxGeometry(17.2, 1.1, 2.8), matLime);
+        entab.position.set(0, 9.4, 7.4); widener.add(entab);
+        const pediment = new THREE.Mesh(new THREE.ConeGeometry(8.8, 2.4, 3), matLime);
+        pediment.rotation.y = Math.PI / 6; pediment.scale.set(1.05, 1, 0.25);
+        pediment.position.set(0, 11.1, 7.6); widener.add(pediment);
+        const wRoof = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.8, 13.4), matVerdigris);
+        wRoof.position.y = 9.9; widener.add(wRoof);
+        // Tall Reading Room Windows
+        [-8.5, -5.5, 5.5, 8.5].forEach(wx => {
+          const win = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.8), matWindow);
+          win.position.set(wx, 5.2, 7.25); widener.add(win);
+        });
+        scene.add(widener);
+
+        // 4. LANDMARK 3: LANGDELL HALL – HARVARD LAW LIBRARY (Left, x: -24, z: -3)
+        const langdell = new THREE.Group();
+        langdell.position.set(-24, 0, -3);
+        langdell.rotation.y = Math.PI / 2;
+        const lBase = new THREE.Mesh(new THREE.BoxGeometry(22, 8.8, 11), matLime);
+        lBase.position.y = 4.4; lBase.castShadow = true; lBase.receiveShadow = true; langdell.add(lBase);
+        const lRoof = new THREE.Mesh(new THREE.BoxGeometry(22.6, 0.7, 11.6), matSlate);
+        lRoof.position.y = 9.1; langdell.add(lRoof);
+        for (let c = -4; c <= 4; c++) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.6, 12), matLime);
+          col.position.set(c * 2.1, 4.2, 5.9); col.castShadow = true; langdell.add(col);
+          if (c < 4) {
+            const win = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 4.6), matWindow);
+            win.position.set(c * 2.1 + 1.05, 4.5, 5.56); langdell.add(win);
+          }
+        }
+        scene.add(langdell);
+
+        // 5. LANDMARK 4: MASSACHUSETTS HALL & SEVER HALL (Right, x: 23, z: 4)
+        const massHall = new THREE.Group();
+        massHall.position.set(23, 0, 4);
+        massHall.rotation.y = -Math.PI / 2;
+        const mBody = new THREE.Mesh(new THREE.BoxGeometry(17, 7.2, 9.5), matBrick);
+        mBody.position.y = 3.6; mBody.castShadow = true; massHall.add(mBody);
+        const mRoof = new THREE.Mesh(new THREE.ConeGeometry(12.2, 3.6, 4), matSlate);
+        mRoof.rotation.y = Math.PI / 4; mRoof.scale.set(1.05, 1, 0.62);
+        mRoof.position.y = 9.0; mRoof.castShadow = true; massHall.add(mRoof);
+        // Chimneys & Cupola Clock
+        [-5.5, 5.5].forEach(cx => {
+          const chim = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.2, 1.1), matBrick);
+          chim.position.set(cx, 9.5, 0); massHall.add(chim);
+        });
+        const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 2.2, 8), matWhiteWood);
+        cupola.position.y = 11.2; massHall.add(cupola);
+        // Georgian Windows & Ivy Vines
+        for (let wx = -6; wx <= 6; wx += 3) {
+          [2.2, 5.1].forEach(wy => {
+            const w = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.9), matWindow);
+            w.position.set(wx, wy, 4.78); massHall.add(w);
+          });
+        }
+        const ivyPatch = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.6, 0.25), matIvy);
+        ivyPatch.position.set(-4.5, 1.3, 4.82); massHall.add(ivyPatch);
+        scene.add(massHall);
+
+        // 6. LANDMARK 5: MEMORIAL CHURCH (Back-right, x: 20, z: -18)
+        const church = new THREE.Group();
+        church.position.set(20, 0, -18);
+        church.rotation.y = -Math.PI / 4;
+        const cBody = new THREE.Mesh(new THREE.BoxGeometry(13, 7.6, 10), matBrick);
+        cBody.position.y = 3.8; cBody.castShadow = true; church.add(cBody);
+        const cRoof = new THREE.Mesh(new THREE.ConeGeometry(9.6, 2.8, 4), matSlate);
+        cRoof.rotation.y = Math.PI / 4; cRoof.scale.set(1.0, 1, 0.78);
+        cRoof.position.y = 9.0; church.add(cRoof);
+        // Tall White Georgian Spire
+        const spireBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 3.2), matWhiteWood);
+        spireBase.position.y = 10.6; church.add(spireBase);
+        const spireMid = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 3.6, 8), matWhiteWood);
+        spireMid.position.y = 13.8; church.add(spireMid);
+        const spireTop = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5.2, 8), matWhiteWood);
+        spireTop.position.y = 18.2; church.add(spireTop);
+        // White Portico Columns
+        [-3.2, -1.1, 1.1, 3.2].forEach(cx => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 6.8, 12), matWhiteWood);
+          col.position.set(cx, 3.4, 5.6); church.add(col);
+        });
+        scene.add(church);
+
+        // 7. NEW ENGLAND OAK / ELM TREES (Multi-layered Olive & Autumn Gold)
+        const matTrunk = new THREE.MeshStandardMaterial({ color: 0x4A3728, roughness: 0.95 });
+        const matLeaf1 = new THREE.MeshStandardMaterial({ color: 0x3A5A3A, roughness: 0.85 });
+        const matLeaf2 = new THREE.MeshStandardMaterial({ color: 0x557344, roughness: 0.85 });
+        const matLeafGold = new THREE.MeshStandardMaterial({ color: 0xB88B4A, roughness: 0.82 });
+
+        const treeCoords = [
+          [-10, 14], [10, 14], [-11, -10], [11, -9], [-16, 12], [16, 15],
+          [-26, 13], [27, -6], [-18, -22], [9, -24], [-8, 6], [8, 6]
+        ];
+        treeCoords.forEach(([tx, tz], idx) => {
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 3.4, 8), matTrunk);
+          trunk.position.y = 1.7; trunk.castShadow = true; tree.add(trunk);
+          const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 1), idx % 3 === 0 ? matLeafGold : matLeaf1);
+          c1.position.set(0, 4.3, 0); c1.castShadow = true; tree.add(c1);
+          const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6, 1), matLeaf2);
+          c2.position.set(1.1, 3.7, 0.7); tree.add(c2);
+          const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 1), idx % 2 === 0 ? matLeafGold : matLeaf1);
+          c3.position.set(-1.0, 3.9, -0.6); tree.add(c3);
+          tree.position.set(tx, 0, tz);
+          scene.add(tree);
+        });
+
+        // 8. WROUGHT-IRON HARVARD STREET LAMPS
+        const lampCoords = [[-3.5, 14], [3.5, 14], [-3.5, -6], [3.5, -6], [-12, 3], [12, 3]];
+        lampCoords.forEach(([lx, lz]) => {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 4.2, 8), matIron);
+          pole.position.set(lx, 2.1, lz); scene.add(pole);
+          const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0xFDE68A }));
+          lantern.position.set(lx, 4.35, lz); scene.add(lantern);
+          const pLight = new THREE.PointLight(0xFBBF24, 0, 18);
+          pLight.position.set(lx, 4.35, lz); scene.add(pLight);
+          lampLights.push(pLight);
+        });
+
+        // 9. FLOATING AUTUMN LEAVES / SUN DUST PARTICLES
+        const pGeo = new THREE.BufferGeometry();
+        const pCount = 140;
+        const pPos = new Float32Array(pCount * 3);
+        for (let i = 0; i < pCount; i++) {
+          pPos[i * 3] = (Math.random() - 0.5) * 70;
+          pPos[i * 3 + 1] = Math.random() * 20 + 1;
+          pPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        leafParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xD4A85A, size: 0.28, transparent: true, opacity: 0.72 }));
+        scene.add(leafParticles);
+
+        // Create 3D Projected Pins
+        createPins();
+
+        // Pointer & Wheel Controls
+        container.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          autoRotate = false;
+          isLerpingCamera = false;
+          prevPointer = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - prevPointer.x;
+          const dy = e.clientY - prevPointer.y;
+          prevPointer = { x: e.clientX, y: e.clientY };
+          orbitTheta -= dx * 0.0055;
+          orbitPhi = Math.max(0.42, Math.min(1.42, orbitPhi - dy * 0.0045));
+          updateCameraFromOrbit();
+        });
+        window.addEventListener('pointerup', () => { isDragging = false; });
+
+        container.addEventListener('wheel', (e) => {
+          autoRotate = false;
+          isLerpingCamera = false;
+          orbitRadius = Math.max(16, Math.min(68, orbitRadius + e.deltaY * 0.025));
+          updateCameraFromOrbit();
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        updateCameraFromOrbit();
+        animate();
+      } catch (err) {
+        console.warn('3D initialization notice:', err);
+      }
+    }
+
+    function updateCameraFromOrbit() {
+      camera.position.x = currentLookAt.x + orbitRadius * Math.sin(orbitPhi) * Math.sin(orbitTheta);
+      camera.position.y = currentLookAt.y + orbitRadius * Math.cos(orbitPhi);
+      camera.position.z = currentLookAt.z + orbitRadius * Math.sin(orbitPhi) * Math.cos(orbitTheta);
+      camera.lookAt(currentLookAt);
+    }
+
+    function createPins() {
+      const layer = document.getElementById('pins-layer');
+      layer.innerHTML = '';
+      BUILDINGS.forEach((b, idx) => {
+        const pin = document.createElement('button');
+        pin.id = 'pin-' + idx;
+        pin.className = 'pin-3d flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slateink-900/90 hover:bg-ivy-700 text-parchment-50 border border-brass-400 shadow-lg text-xs font-medium cursor-pointer';
+        pin.innerHTML = `<span class="w-2 h-2 rounded-full bg-brass-400 pin-dot"></span><span>${b.icon} ${b.shortName}</span><span class="text-[10px] text-brass-300 font-mono hidden sm:inline">• ${b.roleTag}</span>`;
+        pin.onclick = () => focusBuilding(idx, false);
+        layer.appendChild(pin);
+      });
+    }
+
+    function updatePinsPosition() {
+      if (!camera) return;
+      BUILDINGS.forEach((b, idx) => {
+        const el = document.getElementById('pin-' + idx);
+        if (!el) return;
+        const vec = new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z);
+        vec.project(camera);
+        if (vec.z > 1) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+        } else {
+          el.style.left = ((vec.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+          el.style.top = ((-vec.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+          el.style.opacity = '1';
+          el.style.pointerEvents = 'auto';
+        }
+      });
+    }
+
+    function focusBuilding(idx, openModalNow = false) {
+      currentBuildingIdx = idx;
+      const b = BUILDINGS[idx];
+      autoRotate = false;
+
+      const card = document.getElementById('floating-card');
+      card.classList.remove('hidden');
+      document.getElementById('fc-icon').textContent = b.icon;
+      document.getElementById('fc-badge').textContent = b.badge;
+      document.getElementById('fc-title').textContent = b.title;
+      document.getElementById('fc-desc').textContent = b.desc;
+
+      document.querySelectorAll('.dock-btn').forEach((btn, i) => {
+        if (i === idx) {
+          btn.classList.add('bg-ivy-700', 'text-parchment-50', 'border', 'border-brass-400/50');
+          btn.classList.remove('text-parchment-200');
+        } else {
+          btn.classList.remove('bg-ivy-700', 'text-parchment-50', 'border', 'border-brass-400/50');
+          btn.classList.add('text-parchment-200');
+        }
+      });
+
+      if (camera) {
+        camTargetPos.set(b.camPos.x, b.camPos.y, b.camPos.z);
+        camLookAtTarget.set(b.lookAt.x, b.lookAt.y, b.lookAt.z);
+        isLerpingCamera = true;
+      }
+
+      if (openModalNow) openSection(b.section, b.subTab);
+    }
+
+    function resetOverview() {
+      camTargetPos.set(0, 16, 44);
+      camLookAtTarget.set(0, 3, 0);
+      isLerpingCamera = true;
+      autoRotate = true;
+    }
+
+    function toggleAutoRotate() {
+      autoRotate = !autoRotate;
+      document.getElementById('btn-autorotate').classList.toggle('text-brass-300', autoRotate);
+    }
+
+    function cycleLighting() {
+      lightingMode = (lightingMode + 1) % 3;
+      const icon = document.getElementById('lighting-icon');
+      const label = document.getElementById('lighting-label');
+
+      if (lightingMode === 0) {
+        // Morning Harvard Yard
+        icon.textContent = '☀️'; label.textContent = 'Nắng Sáng';
+        scene.background.setHex(0xCFE0EE);
+        scene.fog.color.setHex(0xCFE0EE);
+        sunLight.color.setHex(0xFFF6E0); sunLight.intensity = 1.25; sunLight.position.set(34, 46, 30);
+        hemiLight.intensity = 0.78;
+        lampLights.forEach(l => l.intensity = 0);
+        windowMats.forEach(m => { m.map = dayWinTex; m.emissive.setHex(0x000000); m.needsUpdate = true; });
+      } else if (lightingMode === 1) {
+        // Golden Autumn
+        icon.textContent = '🍂'; label.textContent = 'Hoàng Hôn Thu';
+        scene.background.setHex(0xD9A77C);
+        scene.fog.color.setHex(0xD9A77C);
+        sunLight.color.setHex(0xF59E0B); sunLight.intensity = 1.15; sunLight.position.set(-38, 16, -18);
+        hemiLight.intensity = 0.55;
+        lampLights.forEach(l => l.intensity = 0.7);
+        windowMats.forEach(m => { m.map = nightWinTex; m.emissive.setHex(0x6B3E08); m.needsUpdate = true; });
+      } else {
+        // Evening Library Quad
+        icon.textContent = '🌙'; label.textContent = 'Đêm Thư Viện';
+        scene.background.setHex(0x111923);
+        scene.fog.color.setHex(0x111923);
+        sunLight.color.setHex(0x64748B); sunLight.intensity = 0.32; sunLight.position.set(18, 34, -22);
+        hemiLight.intensity = 0.25;
+        lampLights.forEach(l => l.intensity = 2.0);
+        windowMats.forEach(m => { m.map = nightWinTex; m.emissive.setHex(0xC2780A); m.needsUpdate = true; });
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (leafParticles) {
+        leafParticles.rotation.y += 0.0008;
+        const pos = leafParticles.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let y = pos.getY(i) - 0.015;
+          if (y < 0.5) y = 20;
+          pos.setY(i, y);
+        }
+        pos.needsUpdate = true;
+      }
+
+      if (isLerpingCamera) {
+        camera.position.lerp(camTargetPos, 0.055);
+        currentLookAt.lerp(camLookAtTarget, 0.055);
+        camera.lookAt(currentLookAt);
+        if (camera.position.distanceTo(camTargetPos) < 0.28) {
+          isLerpingCamera = false;
+          const off = camera.position.clone().sub(currentLookAt);
+          orbitRadius = off.length();
+          orbitPhi = Math.acos(Math.max(-1, Math.min(1, off.y / orbitRadius)));
+          orbitTheta = Math.atan2(off.x, off.z);
+        }
+      } else if (autoRotate) {
+        orbitTheta += 0.0014;
+        updateCameraFromOrbit();
+      }
+
+      updatePinsPosition();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      init3DHarvard();
+    };
+  </script>
+</body>
+</html>
